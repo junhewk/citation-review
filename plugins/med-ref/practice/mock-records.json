@@ -1,0 +1,206 @@
+[
+  {
+    "bib": {
+      "title": "Synthetic study A",
+      "kind": "article",
+      "authors": [
+        "Kim J"
+      ],
+      "journal": "Mock Journal",
+      "year": "2025",
+      "volume": "1",
+      "pages": "1-9",
+      "language": "eng",
+      "identifiers": [
+        {
+          "type": "pmid",
+          "value": "99000001"
+        },
+        {
+          "type": "doi",
+          "value": "10.0000/mock.a"
+        }
+      ]
+    },
+    "edition": "published",
+    "events": []
+  },
+  {
+    "bib": {
+      "title": "Synthetic study B",
+      "kind": "article",
+      "authors": [
+        "Kim J"
+      ],
+      "journal": "Mock Journal",
+      "year": "2025",
+      "volume": "1",
+      "pages": "1-9",
+      "language": "eng",
+      "identifiers": [
+        {
+          "type": "pmid",
+          "value": "99000002"
+        },
+        {
+          "type": "doi",
+          "value": "10.0000/mock.b"
+        }
+      ]
+    },
+    "edition": "published",
+    "events": []
+  },
+  {
+    "bib": {
+      "title": "Synthetic study C",
+      "kind": "article",
+      "authors": [
+        "Kim J"
+      ],
+      "journal": "Mock Journal",
+      "year": "2025",
+      "volume": "1",
+      "pages": "1-9",
+      "language": "eng",
+      "identifiers": [
+        {
+          "type": "pmid",
+          "value": "99000003"
+        },
+        {
+          "type": "doi",
+          "value": "10.0000/mock.c"
+        }
+      ]
+    },
+    "edition": "published",
+    "events": []
+  },
+  {
+    "bib": {
+      "title": "Synthetic study D",
+      "kind": "article",
+      "authors": [
+        "Kim J"
+      ],
+      "journal": "Mock Journal",
+      "year": "2025",
+      "volume": "1",
+      "pages": "1-9",
+      "language": "eng",
+      "identifiers": [
+        {
+          "type": "pmid",
+          "value": "99000004"
+        },
+        {
+          "type": "doi",
+          "value": "10.0000/mock.d"
+        }
+      ]
+    },
+    "edition": "published",
+    "events": []
+  },
+  {
+    "bib": {
+      "title": "Synthetic study E",
+      "kind": "article",
+      "authors": [
+        "Kim J"
+      ],
+      "journal": "Mock Journal",
+      "year": "2025",
+      "volume": "1",
+      "pages": "1-9",
+      "language": "eng",
+      "identifiers": [
+        {
+          "type": "pmid",
+          "value": "99000005"
+        },
+        {
+          "type": "doi",
+          "value": "10.0000/mock.e"
+        }
+      ]
+    },
+    "edition": "published",
+    "events": [
+      {
+        "kind": "retracted_and_republished_in",
+        "related": {
+          "type": "pmid",
+          "value": "99000006"
+        }
+      }
+    ]
+  },
+  {
+    "bib": {
+      "title": "Synthetic study E2",
+      "kind": "article",
+      "authors": [
+        "Kim J"
+      ],
+      "journal": "Mock Journal",
+      "year": "2025",
+      "volume": "1",
+      "pages": "1-9",
+      "language": "eng",
+      "identifiers": [
+        {
+          "type": "pmid",
+          "value": "99000006"
+        },
+        {
+          "type": "doi",
+          "value": "10.0000/mock.e2"
+        }
+      ]
+    },
+    "edition": "republished",
+    "events": [
+      {
+        "kind": "republished_from",
+        "related": {
+          "type": "pmid",
+          "value": "99000005"
+        }
+      },
+      {
+        "kind": "corrected_by",
+        "related": {
+          "type": "local",
+          "value": "notice-1"
+        },
+        "detail": "저자 소속만 정정했다. 결과 수치의 변경은 없다."
+      }
+    ]
+  },
+  {
+    "bib": {
+      "title": "Affiliation correction notice-1",
+      "kind": "other",
+      "identifiers": [
+        {
+          "type": "local",
+          "value": "notice-1"
+        }
+      ],
+      "year": "2025"
+    },
+    "edition": "notice",
+    "events": [
+      {
+        "kind": "corrects",
+        "related": {
+          "type": "pmid",
+          "value": "99000006"
+        },
+        "detail": "저자 소속만 정정했다. 결과 수치의 변경은 없다."
+      }
+    ]
+  }
+]

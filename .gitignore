@@ -6,12 +6,6 @@ __pycache__/
 /dist/
 /server/
 /release/
-/plugins/med-ref/server/
-/plugins/med-ref/skills/
-/plugins/med-ref/practice/
-/plugins/med-ref/docs/
-/plugins/med-ref/NOTICE*
-/plugins/med-ref/README.md
 *.sqlite*
 *.db-wal
 *.db-shm

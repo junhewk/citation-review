@@ -6,3 +6,15 @@
 
 # RIS fixtures use CRLF and keep the space after the final ER tag.
 *.ris -text whitespace=cr-at-eol,-blank-at-eol
+
+# Keep the packaged runtime byte for byte, including bundled code and licenses.
+plugins/med-ref/server/** -text !eol linguist-generated
+plugins/med-ref/server/pdfjs/** whitespace=-blank-at-eol,-blank-at-eof
+plugins/med-ref/server/**/*.bcmap binary
+plugins/med-ref/server/**/*.pfb binary
+plugins/med-ref/server/**/*.ttf binary
+
+# These copies are refreshed from the corresponding source directories.
+plugins/med-ref/skills/** linguist-generated
+plugins/med-ref/docs/** linguist-generated
+plugins/med-ref/practice/** linguist-generated

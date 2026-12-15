@@ -1,0 +1,24 @@
+{
+  "journal": "Journal of Oral Science",
+  "issn": "1880-4926",
+  "manuscriptType": "article",
+  "citation": "brackets",
+  "separator": ",",
+  "compressRanges": false,
+  "order": "document",
+  "maxAuthors": 6,
+  "abbreviatedJournal": true,
+  "doiFinalPeriod": false,
+  "expandPageRange": false,
+  "nonEnglish": "inline",
+  "web": "inline",
+  "book": "inline",
+  "standard": "list",
+  "patent": "list",
+  "abstractOnly": "hold",
+  "ruleEvidence": [
+    {
+      "description": "2026년 6월판 실습 예제, 개발 인수인계서 제5절에 명시된 규칙"
+    }
+  ]
+}

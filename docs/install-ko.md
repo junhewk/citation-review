@@ -2,13 +2,13 @@
 
 원고를 지정하기 전에 **두 앱의 `doctor` 결과에서 `library_id`를 비교**하세요. 같은 식별자가 보여야 한쪽에서 색인한 PDF와 검토 기록을 다른 쪽에서 이어갈 수 있습니다. 처음에는 실제 논문 대신 함께 제공한 실습 자료를 사용하세요.
 
-이 빌드는 로컬 설치용입니다. ChatGPT Desktop과 Claude Cowork에 각각 한 번씩 연결합니다. 웹 전용 원격 커넥터로 `localhost`를 추가하지 마세요. [여덟 인용 실습](practice-ko.md)과 [검증 기록](validation/results.md)에서 순서와 미시험 조합을 확인하세요.
+ChatGPT Desktop과 Claude Cowork는 각자 설치한 서버를 이 컴퓨터에서 실행합니다. 두 앱 중 하나만 사용해도 됩니다. 웹 전용 원격 커넥터로 `localhost`를 추가하지 마세요. [여덟 인용 실습](practice-ko.md)과 [검증 기록](validation/results.md)에서 순서와 미시험 조합을 확인하세요.
 
 이전 0.1.0에서 로컬 설정 또는 승인 화면에 `invalid local origin`이 나타나면 두 설치본을 0.1.1 이상으로 교체하고 창을 새로 여세요. 브라우저 보호 설정이나 서버의 요청 출처 검사를 해제하지 마세요.
 
 ## 준비물
 
-- ChatGPT Desktop에는 `med-ref-0.1.1-marketplace.zip`을 사용합니다. 서버, 스킬, 로컬 marketplace가 들어 있습니다. `med-ref-0.1.1-plugin.zip`은 같은 로컬 플러그인만 담은 별도 사본입니다. 둘을 중복 설치할 필요가 없습니다.
+- ChatGPT Desktop에서는 GitHub 저장소 `https://github.com/junhewk/med-ref`를 마켓플레이스로 추가하고 med-ref를 설치합니다. 서버와 스킬이 포함되어 있어 별도 빌드가 필요 없습니다.
 - Claude Desktop에는 `med-ref-0.1.1.mcpb`를 사용합니다. 실행 서버는 두 배포물에서 같습니다. Claude에서는 확장의 서버 지침과 도구 응답이 검토 순서를 안내합니다.
 - `med-ref-0.1.1-practice.zip`은 교실이나 다른 PC로 옮길 수 있는 합성 자료입니다. 원본을 두고 빈 작업 폴더로 압축을 푸세요.
 - ChatGPT의 실행 경로에서 [Node.js](https://nodejs.org/) 22.23.4 이상을 찾을 수 있어야 합니다. Claude 확장은 앱이 제공하는 Node를 사용합니다. 두 환경 모두 `node:sqlite`, FTS5와 작업 스레드가 필요합니다. 운영체제에 맞는 설치 여부는 `doctor`에서 확인합니다.
@@ -16,15 +16,42 @@
 
 ## ChatGPT Desktop
 
-1. 개인용 로컬 폴더에 marketplace 압축을 풉니다. 숨김 폴더 `.agents`와 `plugins`가 함께 있는 최상위 폴더를 그대로 유지하세요. 개발판은 배포자가 서명하지 않았습니다. 출처를 확인한 사본만 등록하세요.
-2. 앱에서 저장소 marketplace를 추가할 수 있으면 위 폴더를 선택하고 **med-ref**를 설치하세요. 같은 로컬 프로필을 사용하는 Codex의 플러그인 관리자에서도 아래 명령으로 등록할 수 있습니다. 압축을 푼 최상위 폴더에서 실행합니다.
+### GitHub에서 설치
 
-   ```sh
-   codex plugin marketplace add .
-   codex plugin add med-ref@med-ref
-   ```
+1. 플러그인 화면에서 **Add Marketplace**를 선택합니다. 저장소 주소에 `https://github.com/junhewk/med-ref`를 입력합니다. 주소 앞의 `https://`까지 포함하세요.
+2. 등록한 **med-ref** 마켓플레이스에서 **med-ref**를 설치합니다. 설치본은 서명되지 않았으므로 출처를 확인하세요.
+3. 새 작업에서 “med-ref의 `doctor`를 실행해 줘”라고 요청합니다. 처음이면 `setup_required`가 표시됩니다. `setup`으로 보관함을 만든 뒤 다시 `doctor`를 실행해 `library_id`와 사용할 수 있는 문서 형식을 확인하세요.
 
-3. 새 작업에서 med-ref를 선택한 뒤 “med-ref의 doctor를 실행하고 라이브러리 식별자와 쓸 수 있는 문서 형식을 알려 줘”라고 요청하세요. 도구가 보이지 않으면 데스크톱 앱의 프로필과 플러그인 관리자 프로필이 같은지 확인하고 앱을 다시 여세요. 명령줄 설치 성공만으로 앱에서 쓸 수 있는지는 확정할 수 없습니다.
+ChatGPT Desktop과 같은 프로필을 쓰는 Codex 플러그인 관리자에서도 등록할 수 있습니다.
+
+```sh
+codex plugin marketplace add https://github.com/junhewk/med-ref
+codex plugin add med-ref@med-ref
+```
+
+이전에 GitHub에서 설치했는데 `server/index.mjs`가 없다는 오류가 나면 해당 플러그인을 제거하고 마켓플레이스를 갱신한 뒤 다시 설치합니다. 같은 프로필에서 다음 명령을 사용해도 됩니다.
+
+```sh
+codex plugin remove med-ref@med-ref
+codex plugin marketplace upgrade med-ref
+codex plugin add med-ref@med-ref
+```
+
+### 개인 경로를 지정할 때
+
+ChatGPT에서 Node, Python, LibreOffice 또는 보관함 경로를 직접 지정하려면 개인용 사본을 준비합니다. 빌드할 필요는 없습니다.
+
+1. [GitHub 저장소](https://github.com/junhewk/med-ref)에서 **Code** 메뉴의 **Download ZIP**을 선택해 개인용 폴더에 압축을 풉니다.
+2. `packaging` 폴더의 `configure.py`와 `requirements-hwpx.txt`를 `.agents`와 `plugins`가 있는 최상위 폴더로 복사합니다. 배포용 `med-ref-0.1.1-marketplace.zip`이 있으면 그 파일을 푸는 것만으로 두 단계가 끝납니다.
+3. 최상위 폴더에서 아래의 `configure.py` 예시 중 필요한 설정을 실행합니다. **설정한 사본에는 개인 경로가 들어갑니다. GitHub에 올리거나 다른 사람에게 보내지 마세요.**
+4. 이 폴더를 로컬 마켓플레이스로 등록하고 med-ref를 설치합니다. 같은 폴더에서 다음 명령을 실행해도 됩니다.
+
+```sh
+codex plugin marketplace add .
+codex plugin add med-ref@med-ref
+```
+
+두 설치 방식 모두 마켓플레이스 이름이 `med-ref`입니다. 기존 설치가 정상이라면 그대로 사용하세요. 설치 방식을 바꿀 때는 기존 보관함과 설정을 백업한 뒤 이전 플러그인과 마켓플레이스 등록을 제거합니다. 새 설치 후 보관함 경로와 `library_id`를 다시 확인합니다.
 
 ### 앱에서 Node를 찾지 못할 때
 

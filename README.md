@@ -2,7 +2,7 @@
 
 **ChatGPT Desktop과 Claude Cowork에서 원고의 인용을 내 컴퓨터에 저장한 논문 PDF와 대조하는 플러그인입니다.** 문장마다 어떤 판본의 몇 쪽에서 근거를 찾았는지 기록합니다. 원고를 고치면 다시 확인할 위치를 표시하고, 연구자가 승인하면 원본을 보존한 채 투고용 사본과 참고문헌 파일을 만듭니다.
 
-[설치 및 제거](docs/install-ko.md) / [예제 원고로 실습](docs/practice-ko.md) / [macOS 검증 결과](docs/validation/desktop-macos.md) / [시험 기록과 한계](docs/validation/results.md)
+[ChatGPT Desktop 설치](#chatgpt-desktop) / [설치 및 제거](docs/install-ko.md) / [예제 원고로 실습](docs/practice-ko.md) / [macOS 검증 결과](docs/validation/desktop-macos.md) / [시험 기록과 한계](docs/validation/results.md)
 
 ## 같은 논문을 인용한 두 문장
 
@@ -17,30 +17,24 @@
 
 ## 빠른 시작
 
-현재 버전은 **0.1.1**입니다. 이 저장소에는 소스와 합성 실습 자료가 들어 있습니다. GitHub에서 복제한 뒤 먼저 로컬 설치본을 빌드하세요. 빌드에는 Node.js 22.23.4 이상과 npm이 필요합니다. 패키지를 만들고 검증할 때는 Python 3.10 이상을 권장합니다.
+### ChatGPT Desktop
 
-```sh
-git clone https://github.com/junhewk/med-ref.git
-cd med-ref
-npm ci
-npm run build
-python3 scripts/package.py
-python3 scripts/verify_packages.py
-```
+1. 플러그인 화면에서 **Add Marketplace**를 선택합니다.
+2. 저장소 주소에 `https://github.com/junhewk/med-ref`를 입력하고 등록합니다.
+3. 추가한 **med-ref** 마켓플레이스에서 **med-ref**를 설치합니다.
+4. 새 작업에서 “med-ref의 `doctor`를 실행해 줘”라고 요청합니다. 처음 설치했다면 `setup_required`가 정상입니다.
 
-Windows에서는 Python 명령으로 `py -3`을 사용할 수 있습니다. 설치 파일은 `dist/`에 생성됩니다. 검증 명령은 임시 폴더에서 두 패키지의 서버를 실행하고, 같은 보관함에서 읽고 쓸 수 있는지 검사합니다.
+GitHub에서 서버와 스킬을 함께 설치하므로 ZIP 다운로드나 별도 빌드가 필요 없습니다. ChatGPT가 실행하는 환경에서 [Node.js](https://nodejs.org/) 22.23.4 이상을 사용할 수 있어야 합니다.
 
-| 사용처 | 빌드 결과 | 설치 방법 |
-|---|---|---|
-| ChatGPT Desktop | `med-ref-0.1.1-marketplace.zip` | 압축을 풀고 `.agents`와 `plugins`가 있는 폴더를 로컬 marketplace로 등록한 뒤 `med-ref`를 설치합니다. |
-| Claude Desktop의 Cowork | `med-ref-0.1.1.mcpb` | 데스크톱 앱의 확장 설정에서 로컬 파일을 선택해 설치합니다. |
-| 수업 또는 개인 실습 | `med-ref-0.1.1-practice.zip` | 별도 작업 폴더에 풀고 [실습 안내](docs/practice-ko.md)를 따릅니다. |
+기존 로컬 마켓플레이스에서 0.1.1을 사용 중이면 그대로 쓸 수 있습니다. 이전 GitHub 설치에서 `server/index.mjs` 오류가 났다면 [마켓플레이스를 갱신하고 다시 설치](docs/install-ko.md#github에서-설치)하세요. Node, 전용 Python, LibreOffice 또는 보관함의 [개인 경로 지정](docs/install-ko.md#개인-경로를-지정할-때)도 빌드 없이 가능합니다.
 
-`dist/`에는 플러그인 단독 사본과 `SHA256SUMS`도 있습니다. 설치본은 서명되지 않았습니다. [설치 안내](docs/install-ko.md)에서 실행 경로 설정, 권한, 업데이트와 백업 방법을 확인하세요.
+### Claude Desktop과 Cowork
+
+[설치본 빌드](#설치본-빌드) 절차로 만든 `dist/med-ref-0.1.1.mcpb`를 Claude Desktop의 확장 설정에서 설치합니다. 확장을 켜고 이 컴퓨터에 연결된 새 Cowork 작업에서 `doctor`를 실행합니다. 두 앱에서 사용하는 서버 버전은 **0.1.1**입니다.
 
 ### 첫 대조
 
-1. 새 대화에서 “med-ref의 `doctor`와 `setup`을 실행해 줘”라고 요청합니다. 처음에는 한 앱에서만 보관함을 만듭니다.
+1. `doctor`가 `setup_required`를 반환하면 “med-ref의 `setup`을 실행해 줘”라고 요청합니다. 처음에는 한 앱에서만 보관함을 만듭니다.
 2. 두 앱을 함께 쓰려면 각각 `doctor`를 실행해 `library_id`가 같은지 확인합니다. 한쪽에서 작업한 프로젝트와 검토 이력을 다른 쪽에서 이어갈 수 있습니다.
 3. 로컬 설정 화면에서 PDF 폴더, 서지 파일, 원고와 출력 폴더를 용도별로 지정합니다. 실습할 때는 [합성 자료](practice/)의 `library`만 PDF 폴더로 등록하세요. `later/C.pdf`는 두 번째 대조에서 추가합니다.
 4. 아래와 같이 요청하고 로컬 확인표에서 근거와 판본을 검토합니다. 최종 승인 후에만 사본을 내보낼 수 있습니다.
@@ -71,6 +65,27 @@ macOS에서 두 앱이 같은 보관함을 사용해 합성 PDF 6개, 100쪽을 
 
 [자동 시험 26건](docs/validation/tests.json)이 모두 통과했습니다. 실제 앱에서는 미승인 출력 차단까지 확인했습니다. 연구자 승인 후 실제 앱에서의 출력, Word와 한컴에서의 재개봉, Windows 환경은 아직 검증하지 않았습니다.
 
+## 설치본 빌드
+
+Claude용 확장이나 배포용 ZIP이 필요할 때 실행합니다. 빌드에는 Node.js 22.23.4 이상과 npm이 필요합니다. 패키지를 만들고 검증할 때는 Python 3.10 이상을 권장합니다. Windows에서는 `python3` 대신 `py -3`을 쓸 수 있습니다.
+
+```sh
+git clone https://github.com/junhewk/med-ref.git
+cd med-ref
+npm ci
+npm run build
+python3 scripts/package.py
+python3 scripts/verify_packages.py
+```
+
+| `dist/`에 생성되는 파일 | 사용 방법 |
+|---|---|
+| `med-ref-0.1.1.mcpb` | Claude Desktop의 확장 설정에서 로컬 파일을 선택합니다. |
+| `med-ref-0.1.1-marketplace.zip` | ChatGPT에서 개인 경로를 지정할 때 압축을 풀고 `configure.py`로 설정한 뒤 [로컬 마켓플레이스로 등록](docs/install-ko.md)합니다. |
+| `med-ref-0.1.1-practice.zip` | 별도 작업 폴더에 풀고 [실습 안내](docs/practice-ko.md)를 따릅니다. |
+
+`dist/`에는 플러그인 단독 사본과 `SHA256SUMS`도 있습니다. 설치본은 서명되지 않았습니다. 검증 명령은 임시 폴더에서 두 패키지의 서버를 실행하고 같은 보관함에서 읽고 쓸 수 있는지 검사합니다.
+
 ## 개발과 시험
 
 저장소 최상위에서 빌드한 뒤 실행합니다.
@@ -81,6 +96,8 @@ macOS에서 두 앱이 같은 보관함을 사용해 합성 PDF 6개, 100쪽을 
 | `npm test` | 타입과 문서 보존, 인용 대조, 승인 및 재개 동작을 검사합니다. |
 | `python3 scripts/check-index.py` | 합성 PDF 1,000개를 색인하고 재실행 성능과 중단 후 복구를 검사합니다. |
 | `python3 scripts/make_practice.py OUTPUT_DIR` | [고정 예제](fixtures/eight-markers-three-issues.json)에서 `OUTPUT_DIR/practice/` 자료를 다시 만듭니다. |
+
+GitHub 마켓플레이스는 [plugins/med-ref](plugins/med-ref/)에 커밋된 파일을 설치합니다. 배포할 때는 소스와 원본 문서를 수정한 뒤 `npm run build`와 `python3 scripts/package.py`를 다시 실행하세요. 이 과정에서 플러그인의 `server/`, `skills/`, `docs/`, `practice/`를 갱신합니다. 변경분을 `git add`로 준비한 뒤 `python3 scripts/verify_packages.py --check-git`을 실행하면 커밋할 파일과 배포 ZIP이 일치하는지 확인할 수 있습니다.
 
 시연 전에는 셸의 `MED_REF_LIBRARY_ID` 고정값을 해제하세요. 시연용 보관함은 외부 문헌 조회를 차단하고 합성 발췌의 모델 전달을 허용합니다. 자동 시험에서 DOC, HWP, HWPX를 모두 검사하려면 `MED_REF_SOFFICE`와 `MED_REF_PYTHON`에 실행 파일의 절대 경로를 지정하세요.
 

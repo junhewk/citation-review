@@ -18,7 +18,7 @@ from time import monotonic, sleep
 from uuid import uuid4
 import zipfile
 
-from package import DIST, ROOT, inspect_file, read_json
+from package import DIST, MARKET, ROOT, inspect_file, read_json
 
 
 def unpack(archive, destination):
@@ -31,6 +31,56 @@ def unpack(archive, destination):
                 raise ValueError("Unexpected member path")
             inspect_file(item, bundle.read(item))
         bundle.extractall(destination)
+
+
+def verify_git_marketplace(market, checkout):
+    """Export the staged marketplace and compare the checkout with the ZIP."""
+    plugin = "plugins/med-ref"
+
+    def git(*args, input_data=None):
+        try:
+            return subprocess.run(
+                ["git", *args], cwd=ROOT, env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"},
+                input=input_data, capture_output=True, check=True, timeout=30,
+            ).stdout
+        except (OSError, subprocess.SubprocessError):
+            raise SystemExit(f"Git marketplace check failed. Could not run git {args[0]} in the repository.") from None
+
+    def files(root, paths):
+        selected = {}
+        for path in paths:
+            name = path.relative_to(root).as_posix()
+            if path.is_symlink():
+                raise SystemExit(f"Git marketplace check failed. Symbolic link at {ascii(name)}.")
+            if path.is_file():
+                selected[name] = path
+        return selected
+
+    expected = files(market, [market / MARKET, market / plugin, *(market / plugin).rglob("*")])
+    if MARKET.as_posix() not in expected or len(expected) < 2:
+        raise SystemExit("Git marketplace check failed. The ZIP is missing the marketplace manifest or plugin files.")
+
+    checkout.mkdir()
+    names = git("ls-files", "-z", "--cached", "--", MARKET.as_posix(), plugin + "/")
+    git("checkout-index", "-z", "--stdin", "--prefix=" + checkout.resolve().as_posix() + "/", input_data=names)
+    actual = files(checkout, checkout.rglob("*"))
+    staged = {os.fsdecode(name) for name in names.split(b"\0") if name}
+    non_files = [name for name in staged if not (checkout / name).is_file()]
+    mismatched = [name for name in expected.keys() & actual.keys()
+                  if expected[name].read_bytes() != actual[name].read_bytes()]
+
+    failures = []
+    for label, names in (
+        ("Missing from the checkout", expected.keys() - actual.keys()),
+        ("Extra in the checkout", actual.keys() - expected.keys()),
+        ("Content differs from the ZIP", mismatched), ("Index entries not checked out as files", non_files),
+    ):
+        if names:
+            examples = ", ".join(ascii(name) for name in sorted(names)[:5])
+            failures.append(f"{label} ({len(names)}): {examples}")
+    if failures:
+        raise SystemExit("Git marketplace check failed.\n" + "\n".join(failures))
+    return checkout
 
 
 def profile(directory):
@@ -246,6 +296,8 @@ def verify(directory, options):
     prefix = "med-ref-" + read_json(ROOT / "package.json")["version"]
     market, extension = directory / "market", directory / "extension"
     unpack(DIST / (prefix + "-marketplace.zip"), market)
+    if options.check_git:
+        market = verify_git_marketplace(market, directory / "git-market")
     unpack(DIST / (prefix + ".mcpb"), extension)
     env = profile(directory)
     plugin = install_marketplace(options.codex, market, env) if options.codex else market / "plugins/med-ref"
@@ -297,7 +349,8 @@ def verify(directory, options):
         assert restarted.call("review_report", audit_id=audit_id)["citations"] == 8
     print(json.dumps({"tools": len(names), "shared_library": True, "restart": True,
                       "bidirectional": True, "local_only": True, "approval_required": True,
-                      "installed_via_cli": bool(options.codex), "desktop_gui": "untested"}))
+                      "installed_via_cli": bool(options.codex), "desktop_gui": "untested",
+                      **({"git_index_matches_marketplace": True} if options.check_git else {})}))
 
 
 if __name__ == "__main__":
@@ -305,5 +358,6 @@ if __name__ == "__main__":
     parser.add_argument("--node", default=shutil.which("node"))
     parser.add_argument("--second-node", default=shutil.which("node"))
     parser.add_argument("--codex", help="Optional path to a local Codex plugin manager")
+    parser.add_argument("--check-git", action="store_true", help="Verify the marketplace from a staged Git checkout")
     with tempfile.TemporaryDirectory(prefix="med-ref-release-") as root:
         verify(Path(root), parser.parse_args())
