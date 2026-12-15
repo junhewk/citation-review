@@ -1,0 +1,60 @@
+<?xml version='1.0' encoding='utf-8'?>
+<xml>
+  <records>
+    <record>
+      <rec-number>1</rec-number>
+      <ref-type name="Journal Article">17</ref-type>
+      <contributors>
+        <authors>
+          <author>Kim, J</author>
+          <author>Park, Y</author>
+        </authors>
+      </contributors>
+      <titles>
+        <title>구강보건 서비스 이용 특성에 관한 연구</title>
+        <secondary-title>Mock Journal</secondary-title>
+      </titles>
+      <dates>
+        <year>2025</year>
+      </dates>
+      <electronic-resource-num>10.0000/round.one</electronic-resource-num>
+    </record>
+    <record>
+      <rec-number>2</rec-number>
+      <ref-type name="Journal Article">17</ref-type>
+      <contributors>
+        <authors>
+          <author>Kim, J</author>
+          <author>Park, Y</author>
+        </authors>
+      </contributors>
+      <titles>
+        <title>구강보건 프로그램 평가 방법론에 관한 연구</title>
+        <secondary-title>Mock Journal</secondary-title>
+      </titles>
+      <dates>
+        <year>2025</year>
+      </dates>
+      <electronic-resource-num>10.0000/round.two</electronic-resource-num>
+    </record>
+    <record>
+      <rec-number>3</rec-number>
+      <ref-type name="Journal Article">17</ref-type>
+      <contributors>
+        <authors>
+          <author>Lee, S</author>
+          <author>Choi, M</author>
+          <author>Jung, H</author>
+        </authors>
+      </contributors>
+      <titles>
+        <title>지역사회 성인의 구강건강 요인 분석</title>
+        <secondary-title>Mock Journal</secondary-title>
+      </titles>
+      <dates>
+        <year>2024</year>
+      </dates>
+      <electronic-resource-num>10.0000/round.three</electronic-resource-num>
+    </record>
+  </records>
+</xml>

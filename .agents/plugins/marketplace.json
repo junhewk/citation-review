@@ -1,0 +1,12 @@
+{
+  "name": "med-ref",
+  "interface": { "displayName": "med-ref" },
+  "plugins": [
+    {
+      "name": "med-ref",
+      "source": { "source": "local", "path": "./plugins/med-ref" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_USE" },
+      "category": "Scientific Research"
+    }
+  ]
+}

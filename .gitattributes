@@ -1,0 +1,8 @@
+* text=auto eol=lf
+
+# Preserve PDF byte offsets and Office packages on every platform.
+*.pdf binary
+*.docx binary
+
+# RIS fixtures use CRLF and keep the space after the final ER tag.
+*.ris -text whitespace=cr-at-eol,-blank-at-eol

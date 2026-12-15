@@ -1,0 +1,63 @@
+{
+  "platform": "macOS arm64",
+  "kind": "synthetic isolated local processes",
+  "restart": {
+    "same_library_and_job": true,
+    "checkpoint": 3,
+    "ms": 12356,
+    "attempts": 2,
+    "files": 12,
+    "contents": 12,
+    "ambiguous": 0,
+    "unidentified": 0,
+    "pages": 36,
+    "extracted": 12,
+    "discovered": 12,
+    "versions": 12,
+    "duplicate_paths": 0,
+    "failed": 0,
+    "skipped_links": 0,
+    "incomplete": false
+  },
+  "benchmark": {
+    "initial": {
+      "ms": 102115,
+      "attempts": 1,
+      "files": 1000,
+      "contents": 1000,
+      "ambiguous": 0,
+      "unidentified": 0,
+      "pages": 3000,
+      "extracted": 1000,
+      "discovered": 1000,
+      "versions": 1000,
+      "duplicate_paths": 0,
+      "failed": 0,
+      "skipped_links": 0,
+      "incomplete": false
+    },
+    "rerun": {
+      "ms": 252,
+      "attempts": 1,
+      "files": 1000,
+      "contents": 1000,
+      "ambiguous": 0,
+      "unidentified": 0,
+      "pages": 3000,
+      "extracted": 0,
+      "discovered": 1000,
+      "versions": 1000,
+      "duplicate_paths": 0,
+      "failed": 0,
+      "skipped_links": 0,
+      "incomplete": false
+    },
+    "search_runs": 100,
+    "p50_ms": 1.274,
+    "p95_ms": 1.476,
+    "peak_rss_kib": 220016,
+    "node": "v22.23.4",
+    "sqlite": "3.53.4"
+  },
+  "extractor": "pdfjs-4.10.38-med-ref-3"
+}

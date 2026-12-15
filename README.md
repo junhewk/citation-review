@@ -1,0 +1,89 @@
+# med-ref
+
+**ChatGPT Desktop과 Claude Cowork에서 원고의 인용을 내 컴퓨터에 저장한 논문 PDF와 대조하는 플러그인입니다.** 문장마다 어떤 판본의 몇 쪽에서 근거를 찾았는지 기록합니다. 원고를 고치면 다시 확인할 위치를 표시하고, 연구자가 승인하면 원본을 보존한 채 투고용 사본과 참고문헌 파일을 만듭니다.
+
+[설치 및 제거](docs/install-ko.md) / [예제 원고로 실습](docs/practice-ko.md) / [macOS 검증 결과](docs/validation/desktop-macos.md) / [시험 기록과 한계](docs/validation/results.md)
+
+## 같은 논문을 인용한 두 문장
+
+[실습 원고](practice/student.md)의 첫 번째와 세 번째 문장은 같은 논문을 인용합니다. 이 논문은 단면 연구에서 A와 B의 연관성을 관찰했고, A를 줄이는 중재는 시험하지 않았습니다.
+
+| 원고의 문장 | PDF 3쪽과 대조한 결과 |
+|---|---|
+| A와 B는 관련이 있었다. | 연구에서 관찰한 연관성과 일치합니다. |
+| A를 줄이면 B가 감소한다. | 인과관계를 주장합니다. 이 논문으로는 중재 효과를 확인할 수 없습니다. |
+
+두 문장의 참고문헌 번호는 같습니다. 근거에 대한 판단은 각각 기록하므로 세 번째 문장을 고쳐도 첫 번째 문장의 검토 이력을 이어갈 수 있습니다.
+
+## 빠른 시작
+
+현재 버전은 **0.1.1**입니다. 이 저장소에는 소스와 합성 실습 자료가 들어 있습니다. GitHub에서 복제한 뒤 먼저 로컬 설치본을 빌드하세요. 빌드에는 Node.js 22.23.4 이상과 npm이 필요합니다. 패키지를 만들고 검증할 때는 Python 3.10 이상을 권장합니다.
+
+```sh
+git clone https://github.com/junhewk/med-ref.git
+cd med-ref
+npm ci
+npm run build
+python3 scripts/package.py
+python3 scripts/verify_packages.py
+```
+
+Windows에서는 Python 명령으로 `py -3`을 사용할 수 있습니다. 설치 파일은 `dist/`에 생성됩니다. 검증 명령은 임시 폴더에서 두 패키지의 서버를 실행하고, 같은 보관함에서 읽고 쓸 수 있는지 검사합니다.
+
+| 사용처 | 빌드 결과 | 설치 방법 |
+|---|---|---|
+| ChatGPT Desktop | `med-ref-0.1.1-marketplace.zip` | 압축을 풀고 `.agents`와 `plugins`가 있는 폴더를 로컬 marketplace로 등록한 뒤 `med-ref`를 설치합니다. |
+| Claude Desktop의 Cowork | `med-ref-0.1.1.mcpb` | 데스크톱 앱의 확장 설정에서 로컬 파일을 선택해 설치합니다. |
+| 수업 또는 개인 실습 | `med-ref-0.1.1-practice.zip` | 별도 작업 폴더에 풀고 [실습 안내](docs/practice-ko.md)를 따릅니다. |
+
+`dist/`에는 플러그인 단독 사본과 `SHA256SUMS`도 있습니다. 설치본은 서명되지 않았습니다. [설치 안내](docs/install-ko.md)에서 실행 경로 설정, 권한, 업데이트와 백업 방법을 확인하세요.
+
+### 첫 대조
+
+1. 새 대화에서 “med-ref의 `doctor`와 `setup`을 실행해 줘”라고 요청합니다. 처음에는 한 앱에서만 보관함을 만듭니다.
+2. 두 앱을 함께 쓰려면 각각 `doctor`를 실행해 `library_id`가 같은지 확인합니다. 한쪽에서 작업한 프로젝트와 검토 이력을 다른 쪽에서 이어갈 수 있습니다.
+3. 로컬 설정 화면에서 PDF 폴더, 서지 파일, 원고와 출력 폴더를 용도별로 지정합니다. 실습할 때는 [합성 자료](practice/)의 `library`만 PDF 폴더로 등록하세요. `later/C.pdf`는 두 번째 대조에서 추가합니다.
+4. 아래와 같이 요청하고 로컬 확인표에서 근거와 판본을 검토합니다. 최종 승인 후에만 사본을 내보낼 수 있습니다.
+
+> 선택한 서지 파일과 노트를 가져오고 PDF 폴더를 색인해 줘. 원고에서 같은 논문을 여러 번 인용했다면 문장마다 따로 확인해 줘. 원문이 없거나 판본이 바뀐 위치를 먼저 보여 주고 로컬 확인표를 열어 줘.
+
+## 지원 범위
+
+| 작업 | 지원 내용 |
+|---|---|
+| 문헌 관리 | 하위 폴더 색인, 파일 이동과 중복 감지, 변경분 재색인, 중단한 작업 재개 |
+| 인용 대조 | PMID, DOI, 노트명, 번호식 및 저자연도식 인용, 철회와 정정 및 재출판 관계 |
+| 원고 처리 | DOCX와 Markdown 사본 생성, HWPX 부분 수정, DOC에서 DOCX로 변환, HWP 5.0에서 HWPX로 변환 |
+| 서지 교환 | RIS, BibTeX, EndNote XML 가져오기와 RIS, BibTeX 내보내기 |
+| 투고규정 | 구조화한 저널 규칙과 연구실 기준, [Journal of Oral Science 실습 예제](skills/med-ref/references/journal.md) |
+
+DOC에는 LibreOffice가, HWP와 HWPX에는 [전용 Python 환경](packaging/requirements-hwpx.txt)이 필요합니다. 기존 Word 서지 필드와 추적 변경 등 안전하게 편집할 수 없는 위치는 보류합니다. OCR과 임의의 CSL 파일 실행은 지원하지 않습니다.
+
+## 데이터와 승인
+
+- PDF 색인과 검토 이력은 로컬 SQLite 보관함에 저장됩니다. 원고와 논문의 추출문이 포함되므로 접근 권한과 백업 위치를 관리하세요.
+- **외부 서지 조회, 공개 원문 수집, 모델에 근거 발췌 전달은 기본적으로 모두 꺼져 있습니다.** 설정은 같은 보관함을 쓰는 두 앱과 모든 프로젝트에 적용됩니다. 전송을 끄면 연구자가 로컬 화면에서 원문을 직접 검토합니다.
+- 모델의 제안과 연구자의 결정을 구분합니다. 승인 후 원고, 인용한 PDF나 규칙이 달라지면 내보내기를 중지합니다. 최종 제출 전에는 원문과 문서의 조판을 직접 확인하세요.
+
+## 검증 결과
+
+macOS에서 두 앱이 같은 보관함을 사용해 합성 PDF 6개, 100쪽을 색인했습니다. 여덟 인용에서 인과 표현 과장, 원문 부재, 철회된 판본을 확인했습니다. 수정본을 다시 대조하자 다섯 위치의 검토 이력이 유지됐고, 새로 추가한 PDF 한 개만 추출했습니다.
+
+[자동 시험 26건](docs/validation/tests.json)이 모두 통과했습니다. 실제 앱에서는 미승인 출력 차단까지 확인했습니다. 연구자 승인 후 실제 앱에서의 출력, Word와 한컴에서의 재개봉, Windows 환경은 아직 검증하지 않았습니다.
+
+## 개발과 시험
+
+저장소 최상위에서 빌드한 뒤 실행합니다.
+
+| 명령 | 동작 |
+|---|---|
+| `npm run demo` | 임시 보관함에서 합성 자료로 첫 대조를 실행하고 프로젝트와 대조 ID를 출력합니다. |
+| `npm test` | 타입과 문서 보존, 인용 대조, 승인 및 재개 동작을 검사합니다. |
+| `python3 scripts/check-index.py` | 합성 PDF 1,000개를 색인하고 재실행 성능과 중단 후 복구를 검사합니다. |
+| `python3 scripts/make_practice.py OUTPUT_DIR` | [고정 예제](fixtures/eight-markers-three-issues.json)에서 `OUTPUT_DIR/practice/` 자료를 다시 만듭니다. |
+
+시연 전에는 셸의 `MED_REF_LIBRARY_ID` 고정값을 해제하세요. 시연용 보관함은 외부 문헌 조회를 차단하고 합성 발췌의 모델 전달을 허용합니다. 자동 시험에서 DOC, HWP, HWPX를 모두 검사하려면 `MED_REF_SOFFICE`와 `MED_REF_PYTHON`에 실행 파일의 절대 경로를 지정하세요.
+
+공통 엔진은 [src/core](src/core/), 도구 계약은 [MCP 어댑터](src/adapters/mcp.ts), 근거 검토와 이력 관리는 [src/verification](src/verification/), 문서 처리는 [src/documents](src/documents/)에 있습니다. 플러그인 사용 지침은 [SKILL.md](skills/med-ref/SKILL.md)에 있습니다.
+
+프로젝트 자체의 배포 라이선스는 아직 정하지 않았습니다. 사용한 라이브러리와 글꼴의 라이선스는 [구성 요소와 고지](docs/components.md)를 참고하세요.

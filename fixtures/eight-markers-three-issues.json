@@ -1,0 +1,120 @@
+{
+  "fixture": "eight-markers-three-issues",
+  "network": "mock_only",
+  "works": {
+    "A": {
+      "pmid": "99000001",
+      "doi": "10.0000/mock.a",
+      "page": 3,
+      "text": "A and B were associated in this cross-sectional study. No intervention was tested."
+    },
+    "B": {
+      "pmid": "99000002",
+      "doi": "10.0000/mock.b",
+      "page": 4,
+      "text": "The study included 80 participants. Follow-up lasted six months."
+    },
+    "C": {
+      "pmid": "99000003",
+      "doi": "10.0000/mock.c",
+      "page": 5,
+      "text": "Group C had 12 events."
+    },
+    "D": {
+      "pmid": "99000004",
+      "doi": "10.0000/mock.d",
+      "page": 81,
+      "text": "The prespecified primary endpoint was measured at week 8."
+    },
+    "E": {
+      "pmid": "99000005",
+      "doi": "10.0000/mock.e",
+      "page": 3,
+      "text": "The reported estimate was 1.2.",
+      "retracted_and_republished_in": "E2"
+    },
+    "E2": {
+      "pmid": "99000006",
+      "doi": "10.0000/mock.e2",
+      "page": 4,
+      "text": "The revised estimate was 1.1.",
+      "erratum": "notice-1"
+    },
+    "ISO": {
+      "note": "ISO 3950",
+      "kind": "standard",
+      "bibliography_only": true
+    }
+  },
+  "initial_files": [
+    "A",
+    "B",
+    "D",
+    "E",
+    "E2"
+  ],
+  "citations": [
+    {
+      "id": "c1",
+      "text": "A와 B는 관련이 있었다. [PMID 99000001]",
+      "work": "A"
+    },
+    {
+      "id": "c2",
+      "text": "연구에 80명이 참여했다. [DOI 10.0000/mock.b]",
+      "work": "B"
+    },
+    {
+      "id": "c3",
+      "text": "A를 줄이면 B가 감소한다. [DOI 10.0000/mock.a]",
+      "work": "A"
+    },
+    {
+      "id": "c4",
+      "text": "치식은 국제 표준을 따른다. [ISO 3950]",
+      "work": "ISO"
+    },
+    {
+      "id": "c5",
+      "text": "C군에서 사건 12건이 발생했다. [PMID 99000003]",
+      "work": "C"
+    },
+    {
+      "id": "c6",
+      "text": "일차 평가변수는 8주에 측정했다. [PMID 99000004]",
+      "work": "D"
+    },
+    {
+      "id": "c7",
+      "text": "추정치는 1.2였다. [PMID 99000005]",
+      "work": "E"
+    },
+    {
+      "id": "c8",
+      "text": "추적 기간은 6개월이었다. [PMID 99000002]",
+      "work": "B"
+    }
+  ],
+  "expected": {
+    "distinct_cited_works": 6,
+    "preview_numbers": [
+      1,
+      2,
+      1,
+      3,
+      4,
+      5,
+      6,
+      2
+    ],
+    "issues": {
+      "c3": "causal_overstatement",
+      "c5": "full_text_missing",
+      "c7": "retracted_version"
+    },
+    "verified_physical_page": {
+      "c6": 81
+    },
+    "can_export_as_approved": false
+  }
+}

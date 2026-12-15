@@ -1,0 +1,115 @@
+import { build } from 'esbuild';
+import { cp, lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const testing = process.argv.includes('--test');
+const stage = await mkdtemp(join(testing ? tmpdir() : root, '.med-ref-build-'));
+const output = join(stage, 'server');
+const runtimeDependencies = join(root, 'node_modules');
+
+async function scanRuntime(directory) {
+  const banned = /[\u00b7\u0387\u2022\u2024\u2027\u2219\u22c5\u25cf\u30fb\u318d\uff65]/u;
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    if (banned.test(entry.name)) throw new Error('A runtime asset name contains a prohibited separator');
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) await scanRuntime(path);
+    else if (!/\.(?:bcmap|pfb|ttf|otf|wasm)$/iu.test(entry.name)) {
+      const content = await readFile(path, 'utf8');
+      if (banned.test(content))
+        throw new Error('A text-bearing runtime asset contains a prohibited separator');
+    }
+  }
+}
+
+function run(file, args) {
+  const result = spawnSync(file, args, { cwd: root, stdio: 'inherit' });
+  if (result.error) throw result.error;
+  if (result.status !== 0) throw new Error('Build or test command failed');
+}
+
+try {
+  run(process.execPath, [join(runtimeDependencies, 'typescript/bin/tsc'), '--noEmit']);
+  const entryPoints = { index: 'src/index.ts', 'workers/pdf': 'workers/pdf.ts' };
+  const tests = [];
+  if (testing) {
+    for (const name of (await readdir(join(root, 'test'))).sort()) {
+      if (!name.endsWith('.test.ts')) continue;
+      const entry = name.slice(0, -3);
+      entryPoints[entry] = 'test/' + name;
+      tests.push(join(output, entry + '.mjs'));
+    }
+  }
+  await build({
+    absWorkingDir: root,
+    entryPoints,
+    outdir: output,
+    outExtension: { '.js': '.mjs' },
+    bundle: true,
+    splitting: true,
+    format: 'esm',
+    platform: 'node',
+    target: 'node22',
+    legalComments: 'none',
+    chunkNames: 'lib/[name]-[hash]',
+    logLevel: 'warning',
+  });
+  const vendor = join(runtimeDependencies, 'pdfjs-dist');
+  const pdfjs = join(output, 'pdfjs');
+  await mkdir(join(pdfjs, 'legacy/build'), { recursive: true });
+  for (const name of ['LICENSE', 'cmaps', 'standard_fonts', 'image_decoders', 'wasm']) {
+    const source = join(vendor, name);
+    if (name === 'wasm' && !(await lstat(source).catch(() => null))) continue;
+    await cp(source, join(pdfjs, name), {
+      recursive: true,
+      filter: (path) => !path.endsWith('.map') && !path.endsWith('.min.mjs'),
+    });
+  }
+  for (const name of ['pdf.mjs', 'pdf.worker.mjs']) {
+    await cp(join(vendor, 'legacy/build', name), join(pdfjs, 'legacy/build', name));
+  }
+  const licenses = join(output, 'licenses');
+  await mkdir(licenses);
+  for (const [name, filename] of [
+    ['fflate', 'LICENSE'],
+    ['xmlchars', 'LICENSE'],
+    ['zod', 'LICENSE'],
+  ]) {
+    await cp(join(runtimeDependencies, name, filename), join(licenses, name + '.txt'));
+  }
+  // The npm archive for saxes 6.0.0 omits its ISC file. Use the tagged upstream notice.
+  await cp(join(root, 'packaging/saxes.LICENSE'), join(licenses, 'saxes.txt'));
+  await writeFile(
+    join(licenses, 'components.txt'),
+    'PDF.js 4.10.38: Apache-2.0. See pdfjs/LICENSE and font and CMap notices in pdfjs/.\n' +
+      'fflate 0.8.3, xmlchars 2.2.0 and Zod 4.6.7 use MIT. saxes 6.0.0 uses ISC. See notices here.\n' +
+      'Optional external tools: python-hwpx 7.3.1 (Apache-2.0) and LibreOffice (MPL-2.0). These tools are installed separately.\n'
+  );
+  await cp(join(root, 'workers', 'hwpx.py'), join(output, 'workers', 'hwpx.py'));
+  await scanRuntime(output);
+  if (testing) {
+    run(process.execPath, ['--test', '--test-concurrency=1', ...tests]);
+  } else {
+    const target = join(root, 'server');
+    const previous = join(stage, 'previous');
+    const exists = await lstat(target).catch((error) => {
+      if (error.code === 'ENOENT') return null;
+      throw error;
+    });
+    if (exists && (!exists.isDirectory() || exists.isSymbolicLink()))
+      throw new Error('server must be a directory');
+    if (exists) await rename(target, previous);
+    try {
+      await rename(output, target);
+    } catch (error) {
+      if (exists) await rename(previous, target);
+      throw error;
+    }
+    console.log('Built server/index.mjs and runtime assets.');
+  }
+} finally {
+  await rm(stage, { recursive: true, force: true });
+}
