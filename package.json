@@ -1,6 +1,6 @@
 {
   "name": "med-ref",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "type": "module",
   "description": "Local manuscript and reference verification for desktop research workflows",

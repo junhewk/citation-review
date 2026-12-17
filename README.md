@@ -1,6 +1,6 @@
 # med-ref
 
-**ChatGPT Desktop과 Claude Cowork에서 원고의 인용을 내 컴퓨터에 저장한 논문 PDF와 대조하는 플러그인입니다.** 문장마다 어떤 판본의 몇 쪽에서 근거를 찾았는지 기록합니다. 원고를 고치면 다시 확인할 위치를 표시하고, 연구자가 승인하면 원본을 보존한 채 투고용 사본과 참고문헌 파일을 만듭니다.
+**ChatGPT Desktop의 Codex 로컬 작업과 Claude Cowork에서 원고의 인용을 내 컴퓨터에 저장한 논문 PDF와 대조하는 플러그인입니다.** 문장마다 어떤 판본의 몇 쪽에서 근거를 찾았는지 기록합니다. 원고를 고치면 다시 확인할 위치를 표시하고, 연구자가 승인하면 원본을 보존한 채 투고용 사본과 참고문헌 파일을 만듭니다.
 
 [ChatGPT Desktop 설치](#chatgpt-desktop) / [설치 및 제거](docs/install-ko.md) / [예제 원고로 실습](docs/practice-ko.md) / [macOS 검증 결과](docs/validation/desktop-macos.md) / [시험 기록과 한계](docs/validation/results.md)
 
@@ -19,20 +19,27 @@
 
 ### ChatGPT Desktop
 
-1. 플러그인 화면에서 **Add Marketplace**를 선택합니다.
+**med-ref는 내 컴퓨터에서 실행하는 로컬 작업에서만 사용할 수 있습니다.** 일반 ChatGPT 채팅과 클라우드 작업에서는 도구가 연결되지 않습니다. **File → Open Folder**로 연 폴더 프로젝트 안에서 일반 채팅을 하거나 `@med-ref`를 불러와도 마찬가지입니다.
+
+1. **Plugins → Add → Add a marketplace**를 선택합니다.
 2. 저장소 주소에 `https://github.com/junhewk/med-ref`를 입력하고 등록합니다.
 3. 추가한 **med-ref** 마켓플레이스에서 **med-ref**를 설치합니다.
-4. 새 작업에서 “med-ref의 `doctor`를 실행해 줘”라고 요청합니다. 처음 설치했다면 `setup_required`가 정상입니다.
+4. **ChatGPT** 드롭다운에서 **Codex**를 선택하고 작업 폴더를 엽니다. 새 대화에서 [**Work in → This computer**](https://learn.chatgpt.com/docs/environments/modes)를 선택합니다.
+5. “med-ref의 `doctor`를 실행하고 실제로 호출한 도구 이름과 결과를 알려 줘”라고 요청합니다. `mcp__med_ref__doctor`와 같은 도구 이름과 실행 결과가 나오면 연결된 것입니다. 처음 설치했다면 `setup_required`가 정상입니다.
+
+답변에 호출한 `doctor` 도구 이름이 없으면 이 대화는 클라우드에서 실행 중입니다. [로컬 작업을 새로 열거나 작업 폴더에서 `codex exec`로 확인](docs/install-ko.md#로컬-작업에서-연결-확인하기)하세요.
 
 GitHub에서 서버와 스킬을 함께 설치하므로 ZIP 다운로드나 별도 빌드가 필요 없습니다. ChatGPT가 실행하는 환경에서 [Node.js](https://nodejs.org/) 22.23.4 이상을 사용할 수 있어야 합니다.
 
-기존 로컬 마켓플레이스에서 0.1.1을 사용 중이면 그대로 쓸 수 있습니다. 이전 GitHub 설치에서 `server/index.mjs` 오류가 났다면 [마켓플레이스를 갱신하고 다시 설치](docs/install-ko.md#github에서-설치)하세요. Node, 전용 Python, LibreOffice 또는 보관함의 [개인 경로 지정](docs/install-ko.md#개인-경로를-지정할-때)도 빌드 없이 가능합니다.
+GitHub에서 설치한 경우 새 스킬을 받거나 `server/index.mjs` 오류를 해결하려면 [마켓플레이스를 갱신하고 다시 설치](docs/install-ko.md#github에서-설치)하세요. Node, Python, LibreOffice 또는 보관함의 [개인 경로를 지정](docs/install-ko.md#개인-경로를-지정할-때)한 경우에는 0.1.2 사본에 같은 설정을 적용한 뒤 다시 설치하세요.
 
 ### Claude Desktop과 Cowork
 
-[설치본 빌드](#설치본-빌드) 절차로 만든 `dist/med-ref-0.1.1.mcpb`를 Claude Desktop의 확장 설정에서 설치합니다. 확장을 켜고 이 컴퓨터에 연결된 새 Cowork 작업에서 `doctor`를 실행합니다. 두 앱에서 사용하는 서버 버전은 **0.1.1**입니다.
+[설치본 빌드](#설치본-빌드) 절차로 만든 `dist/med-ref-0.1.2.mcpb`를 Claude Desktop의 확장 설정에서 설치합니다. 확장을 켜고 이 컴퓨터에 연결된 새 Cowork 작업에서 `doctor`를 실행합니다.
 
 ### 첫 대조
+
+두 앱 모두 설치본 0.1.2에 기존 서버를 그대로 포함하므로 `doctor`에는 서버 버전 0.1.1이 표시됩니다.
 
 1. `doctor`가 `setup_required`를 반환하면 “med-ref의 `setup`을 실행해 줘”라고 요청합니다. 처음에는 한 앱에서만 보관함을 만듭니다.
 2. 두 앱을 함께 쓰려면 각각 `doctor`를 실행해 `library_id`가 같은지 확인합니다. 한쪽에서 작업한 프로젝트와 검토 이력을 다른 쪽에서 이어갈 수 있습니다.
@@ -80,9 +87,9 @@ python3 scripts/verify_packages.py
 
 | `dist/`에 생성되는 파일 | 사용 방법 |
 |---|---|
-| `med-ref-0.1.1.mcpb` | Claude Desktop의 확장 설정에서 로컬 파일을 선택합니다. |
-| `med-ref-0.1.1-marketplace.zip` | ChatGPT에서 개인 경로를 지정할 때 압축을 풀고 `configure.py`로 설정한 뒤 [로컬 마켓플레이스로 등록](docs/install-ko.md)합니다. |
-| `med-ref-0.1.1-practice.zip` | 별도 작업 폴더에 풀고 [실습 안내](docs/practice-ko.md)를 따릅니다. |
+| `med-ref-0.1.2.mcpb` | Claude Desktop의 확장 설정에서 로컬 파일을 선택합니다. |
+| `med-ref-0.1.2-marketplace.zip` | ChatGPT에서 개인 경로를 지정할 때 압축을 풀고 `configure.py`로 설정한 뒤 [로컬 마켓플레이스로 등록](docs/install-ko.md)합니다. |
+| `med-ref-0.1.2-practice.zip` | 별도 작업 폴더에 풀고 [실습 안내](docs/practice-ko.md)를 따릅니다. |
 
 `dist/`에는 플러그인 단독 사본과 `SHA256SUMS`도 있습니다. 설치본은 서명되지 않았습니다. 검증 명령은 임시 폴더에서 두 패키지의 서버를 실행하고 같은 보관함에서 읽고 쓸 수 있는지 검사합니다.
 

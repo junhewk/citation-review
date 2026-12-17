@@ -2,7 +2,7 @@
   "manifest_version": "0.4",
   "name": "med-ref",
   "display_name": "med-ref",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "내 PDF에서 인용 근거를 확인하고 연구자가 승인한 원고의 사본과 참고문헌을 만듭니다.",
   "author": {
     "name": "med-ref"

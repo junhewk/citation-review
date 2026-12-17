@@ -1,7 +1,7 @@
 {
   "name": "med-ref",
-  "version": "0.1.1",
-  "description": "로컬 PDF에서 인용한 판본과 근거 쪽을 찾고, 연구자가 검토한 원고의 사본과 참고문헌을 만듭니다.",
+  "version": "0.1.2",
+  "description": "내 컴퓨터의 Codex 로컬 작업에서 PDF로 인용 근거를 확인하고, 연구자가 검토한 원고의 사본과 참고문헌을 만듭니다.",
   "author": {
     "name": "med-ref"
   },
@@ -15,8 +15,8 @@
   ],
   "interface": {
     "displayName": "med-ref",
-    "shortDescription": "원고 인용과 내 PDF 근거 대조",
-    "longDescription": "PDF 보관함을 색인하고, 원고 속 주장마다 서지와 판본, 실제 근거가 있는 쪽과 검토 이력을 연결합니다. 원고가 바뀌면 다시 읽을 곳을 찾고 연구자가 확인한 뒤 사본과 RIS 또는 BibTeX를 만듭니다.",
+    "shortDescription": "로컬 작업에서 원고 인용과 내 PDF 대조",
+    "longDescription": "내 컴퓨터의 Codex 로컬 작업에서만 사용할 수 있습니다. 폴더 프로젝트 안에서도 일반 ChatGPT 채팅과 클라우드 작업에는 도구가 연결되지 않습니다. Codex에서 작업 폴더를 열고 Work in → This computer를 선택한 뒤 doctor로 확인하세요. PDF 보관함을 색인해 원고의 주장마다 서지와 판본, 근거 쪽과 검토 이력을 연결합니다. 연구자가 확인한 뒤 원고 사본과 RIS 또는 BibTeX를 만듭니다.",
     "developerName": "med-ref",
     "category": "Scientific Research",
     "capabilities": [
@@ -27,7 +27,7 @@
     "logo": "./assets/med-ref.svg",
     "composerIcon": "./assets/med-ref.svg",
     "defaultPrompt": [
-      "로컬 문헌 보관함을 설정하고 두 앱이 같은 색인을 쓰는지 확인해 줘.",
+      "med-ref의 doctor를 실행하고 실제로 호출한 도구 이름과 결과를 알려 줘.",
       "이 원고의 인용을 내 PDF와 대조하고 내가 결정할 항목을 먼저 보여 줘.",
       "수정한 원고를 다시 확인하고 검토가 필요한 문장과 이유를 알려 줘."
     ]
