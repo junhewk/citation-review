@@ -27,11 +27,11 @@
 4. **ChatGPT** 드롭다운에서 **Codex**를 선택하고 작업 폴더를 엽니다. 새 대화에서 [**Work in → This computer**](https://learn.chatgpt.com/docs/environments/modes)를 선택합니다.
 5. “med-ref의 `doctor`를 실행하고 실제로 호출한 도구 이름과 결과를 알려 줘”라고 요청합니다. `mcp__med_ref__doctor`와 같은 도구 이름과 실행 결과가 나오면 연결된 것입니다. 처음 설치했다면 `setup_required`가 정상입니다.
 
-답변에 호출한 `doctor` 도구 이름이 없으면 이 대화는 클라우드에서 실행 중입니다. [로컬 작업을 새로 열거나 작업 폴더에서 `codex exec`로 확인](docs/install-ko.md#로컬-작업에서-연결-확인하기)하세요.
+일반 ChatGPT 채팅에서 답변에 호출한 `doctor` 도구 이름이 없으면 이 대화는 클라우드에서 실행 중입니다. [로컬 작업을 새로 열거나 작업 폴더에서 `codex exec`로 확인](docs/install-ko.md#로컬-작업에서-연결-확인하기)하세요. 로컬에서도 도구가 없으면 [플러그인과 Node.js를 점검](docs/install-ko.md#앱에서-node를-찾지-못할-때)하세요.
 
 GitHub에서 서버와 스킬을 함께 설치하므로 ZIP 다운로드나 별도 빌드가 필요 없습니다. ChatGPT가 실행하는 환경에서 [Node.js](https://nodejs.org/) 22.23.4 이상을 사용할 수 있어야 합니다.
 
-GitHub에서 설치한 경우 새 스킬을 받거나 `server/index.mjs` 오류를 해결하려면 [마켓플레이스를 갱신하고 다시 설치](docs/install-ko.md#github에서-설치)하세요. Node, Python, LibreOffice 또는 보관함의 [개인 경로를 지정](docs/install-ko.md#개인-경로를-지정할-때)한 경우에는 0.1.2 사본에 같은 설정을 적용한 뒤 다시 설치하세요.
+GitHub에서 설치한 경우 새 스킬을 받거나 `server/index.mjs` 오류를 해결하려면 [마켓플레이스를 갱신하고 다시 설치](docs/install-ko.md#github에서-설치)하세요. Python, LibreOffice 또는 보관함의 [개인 경로](docs/install-ko.md#개인-경로를-지정할-때)는 0.1.2 사본에 다시 지정하세요. 이전에 `configure.py --node`를 썼다면 이 옵션을 빼고 [Node.js 폴더를 실행 경로에 추가](docs/install-ko.md#앱에서-node를-찾지-못할-때)하세요.
 
 ### Claude Desktop과 Cowork
 

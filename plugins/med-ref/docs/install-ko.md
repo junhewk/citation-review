@@ -45,7 +45,7 @@ codex plugin add med-ref@med-ref
 3. “med-ref의 `doctor`를 실행하고 실제로 호출한 도구 이름과 결과를 알려 줘”라고 요청합니다.
 
 - 응답에 `mcp__med_ref__doctor`와 같은 도구 이름과 실행 결과가 나오면 **연결에 성공한 것입니다.** 처음에 `setup_required`가 나오면 `setup`으로 보관함을 만든 뒤 `doctor`를 다시 실행해 `library_id`와 사용할 수 있는 문서 형식을 확인하세요.
-- 응답에 호출한 `doctor` 도구 이름이 없으면 **이 대화는 클라우드에서 실행 중입니다.** 위 순서대로 작업 폴더에서 새 로컬 작업을 여세요.
+- 일반 ChatGPT 채팅에서 응답에 호출한 `doctor` 도구 이름이 없으면 **이 대화는 클라우드에서 실행 중입니다.** 위 순서대로 작업 폴더에서 새 로컬 작업을 여세요. 이미 **This computer**를 선택했는데도 같은 안내가 나오면 [플러그인과 Node.js를 점검](#앱에서-node를-찾지-못할-때)하세요.
 
 같은 프로필의 **Codex CLI로도 연결을 확인**할 수 있습니다. 터미널에서 [Codex가 신뢰하는 작업 폴더](https://learn.chatgpt.com/docs/non-interactive-mode#permissions-and-safety)로 이동한 뒤 아래 명령을 실행하세요. macOS에서 이 방법으로 `mcp__med_ref__doctor` 호출을 확인했습니다.
 
@@ -55,7 +55,7 @@ codex exec "med-ref의 doctor를 실행하고 실제로 호출한 도구 이름�
 
 ### 개인 경로를 지정할 때
 
-ChatGPT에서 Node, Python, LibreOffice 또는 보관함 경로를 직접 지정하려면 개인용 사본을 준비합니다. 빌드할 필요는 없습니다.
+ChatGPT에서 Python, LibreOffice 또는 보관함 경로를 직접 지정하려면 개인용 사본을 준비합니다. 빌드할 필요는 없습니다. Node.js는 [앱의 실행 경로](#앱에서-node를-찾지-못할-때)를 먼저 확인하세요.
 
 1. [GitHub 저장소](https://github.com/junhewk/med-ref)에서 **Code** 메뉴의 **Download ZIP**을 선택해 개인용 폴더에 압축을 풉니다.
 2. `packaging` 폴더의 `configure.py`와 `requirements-hwpx.txt`를 `.agents`와 `plugins`가 있는 최상위 폴더로 복사합니다. 배포용 `med-ref-0.1.2-marketplace.zip`이 있으면 그 파일을 푸는 것만으로 두 단계가 끝납니다.
@@ -71,9 +71,13 @@ codex plugin add med-ref@med-ref
 
 ### 앱에서 Node를 찾지 못할 때
 
-터미널의 PATH와 앱이 사용하는 PATH가 다를 수 있습니다. 이 경우 **압축을 푼 개인용 marketplace 사본에서, 설치 전에** 실행 파일의 절대 경로를 지정하세요. 아래 명령은 해당 사본의 두 MCP 설정 파일만 바꿉니다. 설정에 개인 경로가 포함되므로 이 사본을 재배포하지 마세요.
+1. **This computer**에서 med-ref가 설치되어 있고 켜져 있는지 확인합니다. 터미널에서 `node --version`으로 22.23.4 이상인지 확인하세요. 터미널과 앱의 `PATH`는 다를 수 있습니다.
+2. 앱에서 `node`를 찾지 못하면 서버 시작 시 `os error 2`가 발생할 수 있습니다. Node.js 실행 파일이 있는 **폴더**를 앱이 사용하는 `PATH`에 포함한 뒤 앱을 완전히 종료하고 다시 여세요. 새 로컬 작업에서 `doctor`를 실행하세요.
+3. **Node.js의 절대 경로를 MCP 설정의 `command`에 넣지 마세요.** ChatGPT Desktop에 포함된 Codex 0.178.0-alpha.5로 시험했을 때 이 설정이 있으면 플러그인이 켜져 있어도 서버가 등록되지 않았습니다. 개인용 사본에 `configure.py --node`를 적용했다면 새 사본에서 이 옵션을 빼고 다른 개인 설정만 다시 지정하세요. 캐시를 직접 수정하지 마세요.
 
-macOS에서는 `python3 configure.py --node "$(command -v node)"`를 실행합니다. Windows PowerShell에서는 `py -3 configure.py --node (Get-Command node.exe).Source`를 실행합니다. 설정 도구에는 Python 3.10 이상을 권장합니다. 환경 설정을 바꾼 뒤에는 플러그인을 제거하고 새 사본을 다시 설치하세요. 캐시를 직접 수정하지 마세요.
+macOS에서 개인용 사본에만 경로를 지정하려면 설치 전에 `plugins/med-ref/mcp.json`과 `plugins/med-ref/.codex-plugin/mcp.json`을 엽니다. 두 파일 모두 `mcpServers` 아래 `med-ref`의 `command`는 `node`로 두고, `env`의 `PATH`에 Node.js 폴더를 먼저 넣으세요. 예를 들어 `command -v node`의 결과가 `/opt/homebrew/bin/node`라면 `PATH` 값은 `/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin`입니다. 다른 설정은 보존하세요. 이전 플러그인을 제거한 뒤 이 사본을 설치하고 새 로컬 작업에서 확인하세요.
+
+macOS의 [연결 재검증 기록](validation/desktop-macos.md#2026년-12월-17일-chatgpt-desktop-연결-재검증)에서 두 오류의 차이를 확인할 수 있습니다.
 
 ## Claude Desktop과 Cowork
 
