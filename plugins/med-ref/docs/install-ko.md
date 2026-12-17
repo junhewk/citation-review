@@ -40,9 +40,10 @@ codex plugin add med-ref@med-ref
 
 ### 로컬 작업에서 연결 확인하기
 
-1. ChatGPT Desktop의 **ChatGPT** 드롭다운에서 **Codex**를 선택합니다. [Codex 화면에서 작업 폴더를 엽니다](https://help.openai.com/en/articles/20001275-agentic-tools-in-chatgpt).
-2. 그 폴더에서 새 Codex 대화를 시작할 때 [**Work in → This computer**](https://learn.chatgpt.com/docs/environments/modes)를 선택합니다. 이 설정이 작업을 실행할 위치를 정합니다.
-3. “med-ref의 `doctor`를 실행하고 실제로 호출한 도구 이름과 결과를 알려 줘”라고 요청합니다.
+1. ChatGPT Desktop 왼쪽 위 **ChatGPT** 메뉴에서 **Codex**로 전환합니다. 입력창에 이미 `@med-ref`가 보여도 현재 모드를 확인하세요.
+2. 새 Codex 대화의 입력창에서 [**Work in → This computer**](https://learn.chatgpt.com/docs/environments/modes)를 선택합니다. 이미 **This computer**가 표시되면 그대로 둡니다.
+3. **Choose project**에서 작업 폴더에 연결된 프로젝트를 검색해 선택합니다. 목록에 없으면 [Codex에서 작업 폴더를 엽니다](https://help.openai.com/en/articles/20001275-agentic-tools-in-chatgpt). 입력창에 **This computer**와 원하는 프로젝트 이름이 함께 표시되는지 확인하세요.
+4. “med-ref의 `doctor`를 실행하고 실제로 호출한 도구 이름과 결과를 알려 줘”라고 요청합니다.
 
 - 응답에 `mcp__med_ref__doctor`와 같은 도구 이름과 실행 결과가 나오면 **연결에 성공한 것입니다.** 처음에 `setup_required`가 나오면 `setup`으로 보관함을 만든 뒤 `doctor`를 다시 실행해 `library_id`와 사용할 수 있는 문서 형식을 확인하세요.
 - 일반 ChatGPT 채팅에서 응답에 호출한 `doctor` 도구 이름이 없으면 **이 대화는 클라우드에서 실행 중입니다.** 위 순서대로 작업 폴더에서 새 로컬 작업을 여세요. 이미 **This computer**를 선택했는데도 같은 안내가 나오면 [플러그인과 Node.js를 점검](#앱에서-node를-찾지-못할-때)하세요.

@@ -24,7 +24,7 @@
 1. **Plugins → Add → Add a marketplace**를 선택합니다.
 2. 저장소 주소에 `https://github.com/junhewk/med-ref`를 입력하고 등록합니다.
 3. 추가한 **med-ref** 마켓플레이스에서 **med-ref**를 설치합니다.
-4. **ChatGPT** 드롭다운에서 **Codex**를 선택하고 작업 폴더를 엽니다. 새 대화에서 [**Work in → This computer**](https://learn.chatgpt.com/docs/environments/modes)를 선택합니다.
+4. 왼쪽 위 **ChatGPT** 메뉴에서 **Codex**로 전환합니다. 새 대화의 실행 위치를 [**Work in → This computer**](https://learn.chatgpt.com/docs/environments/modes)로 설정하고 **Choose project**에서 작업 폴더에 연결된 프로젝트를 선택합니다.
 5. “med-ref의 `doctor`를 실행하고 실제로 호출한 도구 이름과 결과를 알려 줘”라고 요청합니다. `mcp__med_ref__doctor`와 같은 도구 이름과 실행 결과가 나오면 연결된 것입니다. 처음 설치했다면 `setup_required`가 정상입니다.
 
 일반 ChatGPT 채팅에서 답변에 호출한 `doctor` 도구 이름이 없으면 이 대화는 클라우드에서 실행 중입니다. [로컬 작업을 새로 열거나 작업 폴더에서 `codex exec`로 확인](docs/install-ko.md#로컬-작업에서-연결-확인하기)하세요. 로컬에서도 도구가 없으면 [플러그인과 Node.js를 점검](docs/install-ko.md#앱에서-node를-찾지-못할-때)하세요.

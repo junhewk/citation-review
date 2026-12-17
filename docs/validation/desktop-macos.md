@@ -40,12 +40,19 @@ ChatGPT는 기존 대화에 새 도구가 보이지 않아 새 작업을 열었�
 
 ## 2026년 12월 17일 ChatGPT Desktop 연결 재검증
 
-macOS 15.8.3에서 ChatGPT Desktop 26.1212.42035의 로그를 확인하고, 앱에 포함된 Codex 0.178.0-alpha.5로 별도 [앱 서버](https://learn.chatgpt.com/docs/app-server)를 실행했다. SSH로 접속해 `thread/start`로 임시 로컬 대화를 만들었다. 앱 창에서 메뉴를 선택하거나 메시지를 전송하는 단계는 직접 시험하지 못했다.
+macOS 15.8.3에서 실행 중인 **ChatGPT Desktop 26.1212.42035** 창에 진단 요청을 한 번 전송했다. GitHub에서 설치한 med-ref 0.1.1을 사용했다. 앱의 메시지, 로컬 대화 경로와 MCP 호출 기록을 같은 대화 식별자로 대조했다.
+
+1. 작업 폴더와 `@med-ref` 요청문이 입력된 상태에서도 왼쪽 위 모드 선택기는 **ChatGPT**를 표시했다. 메뉴에서 **Codex**로 전환했다.
+2. 입력창에 **This computer**가 표시된 상태에서 **Choose project**를 열고 작업 폴더에 연결된 **med-ref** 프로젝트를 선택했다.
+3. 한국 시각 19시 9분에 요청을 전송했다. 앱이 `/local/<id>` 대화를 열었고 med-ref 서버가 `hostId=local`, `status=ready`로 연결됐다. 시작 오류는 없었다.
+4. 대화의 도구 호출은 `mcp__med_ref__doctor` 한 건이었고 상태는 `completed`였다. 앱 답변에 서버 버전 `0.1.1`, `initialized=false`, `setup_required`가 표시됐다. 보관함 설정은 실행하지 않았다.
+
+아래 표에는 이전 채팅의 앱 로그와 별도 시험 결과를 구분해 정리했다. 별도 시험에는 앱에 포함된 Codex 0.178.0-alpha.5의 [앱 서버](https://learn.chatgpt.com/docs/app-server)에서 `thread/start`로 연 임시 대화를 사용했다.
 
 | 확인 대상 | 결과 |
 |---|---|
-| 실행 중인 앱의 로그 | GitHub 마켓플레이스 등록 성공 후 일반 채팅과 프로젝트 채팅의 클라우드 경로가 기록됐다. 이 시간대에 med-ref 서버 시작이나 시작 실패 기록은 없었다. 등록 전 로컬 세션에는 `hostId=local`, `status=ready` 기록이 있었다. |
-| GitHub에서 설치한 플러그인 0.1.1 | 로컬 대화에 med-ref 도구 28개가 연결됐다. `@med-ref`를 지정한 요청에서 모델이 `doctor`를 한 번 호출했다. 서버 0.1.1, Node.js 22.23.4, `initialized=false`, `setup_required`를 반환했다. 보관함은 만들지 않았다. |
+| 이전 채팅의 앱 로그 | 한국 시각 17시 35분부터 17시 41분까지 GitHub 마켓플레이스 등록 성공과 일반 채팅 및 프로젝트 채팅의 클라우드 경로가 기록됐다. 이 시간대에 med-ref 서버 시작이나 시작 실패 기록은 없었다. |
+| 별도 앱 서버와 기존 플러그인 0.1.1 | 로컬 대화에 med-ref 도구 28개가 연결됐다. `@med-ref`를 지정한 요청에서 모델이 `doctor`를 한 번 호출했다. 서버 0.1.1, Node.js 22.23.4, `initialized=false`, `setup_required`를 반환했다. |
 | 격리한 프로필의 플러그인 0.1.2 | 설치한 스킬이 원본과 일치했다. `mcpServerStatus/list`로 도구 28개를 확인했다. `mcpServer/tool/call`로 호출한 `doctor`는 `setup_required`를 반환했다. 두 버전의 서버 파일 199개가 모두 같아 서버 버전은 0.1.1로 표시됐다. |
 | 0.1.2 스킬의 응답 | 기존 서버 0.1.1을 사용하는 임시 대화에 스킬 본문을 개발자 지침으로 전달했다. 도구가 있을 때는 `doctor` 호출이 성공했다. 대화에서 플러그인을 끄자 다른 도구를 호출하지 않고 한국어 두 문장으로 로컬 작업을 안내했다. 이때 실제 로컬 대화도 클라우드라고 안내했다. 도구 유무만으로는 두 환경을 완전히 구분할 수 없다. |
 
