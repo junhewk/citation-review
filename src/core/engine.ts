@@ -1,8 +1,8 @@
 import { constants } from 'node:fs';
 import { copyFile, link, mkdtemp, rm, unlink, writeFile } from 'node:fs/promises';
-import { basename, extname, join } from 'node:path';
+import { basename, dirname, extname, join, relative, sep } from 'node:path';
 import { z } from 'zod';
-import { canonical, defaultHome, exactPath, inside, privateDir, stableFile } from './files.js';
+import { canonical, exactPath, inside, privateDir, stableFile } from './files.js';
 import {
   clean,
   compact,
@@ -89,10 +89,15 @@ export class Engine {
 
   static async open(
     assets: URL,
-    options: { home?: string; create?: boolean; sources?: LiteratureSources } = {}
+    options: { home: string; create?: boolean; sources?: LiteratureSources; projectDir?: string }
   ) {
-    const store = await Store.open(options.home ?? defaultHome(), options.create);
-    return new Engine(store, assets, options.sources);
+    const store = await Store.open(options.home, options.create, options.projectDir);
+    try {
+      return new Engine(store, assets, options.sources);
+    } catch (error) {
+      store.close();
+      throw error;
+    }
   }
 
   async close() {
@@ -111,7 +116,7 @@ export class Engine {
       pdf_worker: EXTRACTOR,
       formats: await this.documents.doctor(),
       policy: this.store.get<Policy>('policy'),
-      next: 'setup_status',
+      next: 'project_status',
     };
   }
 
@@ -144,13 +149,27 @@ export class Engine {
     });
   }
 
-  async localGrant(role: GrantRole, selected: string) {
+  async localGrant(role: GrantRole, selected: string, projectDir?: string) {
     const kind = role === 'library' || role === 'output' ? 'directory' : 'file';
-    const path = await canonical(selected, kind);
+    let root = this.store.projectDir;
+    if (!root && projectDir !== undefined) {
+      root = await exactPath(projectDir, 'directory', 'outside_project');
+    }
+    const path = root ? await exactPath(selected, kind, 'outside_project') : await canonical(selected, kind);
+    if (root) {
+      ensure(
+        inside(root, path) && !relative(root, path).toLowerCase().split(sep).includes('.med-ref'),
+        'outside_project',
+        'Use a file or directory inside the project, outside .med-ref.'
+      );
+    }
     ensure(
-      !inside(this.store.home, path) && (kind !== 'directory' || !inside(path, this.store.home)),
+      !inside(this.store.home, path) &&
+        (kind !== 'directory' ||
+          !inside(path, this.store.home) ||
+          (path === dirname(this.store.home) && basename(this.store.home).toLowerCase() === '.med-ref')),
       'data_home_grant_overlap',
-      'Select a research folder outside the shared med-ref data directory.'
+      'Keep project inputs and outputs outside .med-ref.'
     );
     const allowed = roleExtensions[role];
     ensure(
@@ -179,15 +198,21 @@ export class Engine {
     });
   }
 
-  setupStatus(offset = 0, size = 30) {
+  projectStatus(offset = 0, size = 30) {
     const grants = this.store.all<{ id: string; role: GrantRole; path: string; ordinal: number }>(
       'SELECT id,role,path,ROW_NUMBER() OVER (PARTITION BY role ORDER BY created,id) ordinal FROM grants WHERE active=1 ORDER BY created,id LIMIT ? OFFSET ?',
+      size + 1,
+      offset
+    );
+    const projects = this.store.all<{ project_id: string; audit_id: string | null }>(
+      'SELECT id project_id, current_audit audit_id FROM projects ORDER BY created DESC, id LIMIT ? OFFSET ?',
       size + 1,
       offset
     );
     return {
       ...this.store.about(),
       policy: this.policy(),
+      projects: projects.slice(0, size),
       grants: grants.slice(0, size).map((row) => ({
         grant_id: row.id,
         role: row.role,
@@ -198,7 +223,7 @@ export class Engine {
         .roots()
         .slice(offset, offset + size)
         .map((root) => ({ root_id: root.id, status: root.status, recursive: !!root.recursive })),
-      next_cursor: grants.length > size ? offset + size : null,
+      next_cursor: grants.length > size || projects.length > size ? offset + size : null,
       next: 'register_library',
     };
   }
@@ -208,7 +233,7 @@ export class Engine {
     ensure(
       grant.role === 'references' || grant.role === 'note',
       'grant_required',
-      'Select a bibliography or note in local setup.'
+      'Specify a bibliography or note inside the project.'
     );
     const file = await stableFile(grant.path, IMPORT_MAX);
     const content = utf8(file.bytes);
@@ -351,7 +376,7 @@ export class Engine {
     ensure(
       this.audits.modelAllowed(),
       'local_review_required',
-      'Read the journal rules in the local setup window.'
+      'Read the selected rules locally in the project.'
     );
     const grant = this.store.grant(grantId, 'style');
     const file = await stableFile(grant.path, STYLE_MAX);
@@ -369,7 +394,7 @@ export class Engine {
     ensure(
       this.audits.modelAllowed(),
       'local_review_required',
-      'Read the journal rules in the local setup window.'
+      'Read the selected rules locally in the project.'
     );
     return {
       page,
@@ -634,7 +659,7 @@ export class Engine {
       lookup: result.lookup,
       availability: result.availability,
       index_incomplete: this.index.statusIncomplete(),
-      next: result.ids.length === 1 ? 'scan_manuscript' : 'setup',
+      next: result.ids.length === 1 ? 'scan_manuscript' : 'project_status',
     };
   }
 
@@ -883,7 +908,7 @@ export class Engine {
       ensure(
         this.store.grant(outputId, 'output').path === output.path,
         'output_grant_changed',
-        'Select a current output folder in local setup.'
+        'Specify an existing output folder inside the project.'
       );
       await exactPath(output.path, 'directory');
     };

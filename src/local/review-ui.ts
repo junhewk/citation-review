@@ -3,22 +3,11 @@ import { execFile } from 'node:child_process';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { join } from 'node:path';
-import { ensure, failure, id, clean, limit } from '../core/common.js';
-import { defaultHome } from '../core/files.js';
-import { Engine } from '../core/engine.js';
-import type { Grant, GrantRole } from '../storage/store.js';
+import { ensure, failure, id, clean } from '../core/common.js';
+import type { Engine } from '../core/engine.js';
 import { assessmentSchema, statuses, type ReviewInput } from '../verification/audit.js';
 
 const TOKEN_LIFETIME = 10 * 60 * 1000;
-const roles = ['library', 'manuscript', 'output', 'style', 'references', 'note'] as const;
-const label: Record<GrantRole, string> = {
-  library: 'PDF 폴더',
-  manuscript: '원고 파일',
-  output: '출력 폴더',
-  style: '투고규정 및 연구실 기준',
-  references: '서지 파일',
-  note: '문헌 노트',
-};
 const actions = ['approve', 'exception', 'exclude', 'hold', 'revise'] as const;
 const secret = () => randomBytes(24).toString('base64url');
 const html = (item: unknown) =>
@@ -76,7 +65,6 @@ const button = (text: string) => '<button type="submit">' + html(text) + '</butt
 const form = (target: string, csrf: string, fields: string) =>
   '<form method="post" action="' + target + '">' + input('csrf', csrf) + fields + '</form>';
 type Mode =
-  | { kind: 'setup' }
   | { kind: 'review'; auditId: string }
   | { kind: 'link'; versionId?: string; hash?: string };
 type Session = { server: Server; timer: ReturnType<typeof setTimeout> };
@@ -165,7 +153,7 @@ const integer = (data: URLSearchParams, key: string, fallback: number, max: numb
 export class LocalUI {
   private readonly sessions = new Map<string, Session>();
   constructor(
-    private readonly getEngine: (create?: boolean) => Promise<Engine>,
+    private readonly getEngine: () => Promise<Engine>,
     private readonly openBrowser: BrowserLauncher = launchBrowser
   ) {}
 
@@ -229,13 +217,13 @@ export class LocalUI {
       await this.openBrowser(origin + '/open/' + bootstrap);
     } catch {
       close();
-      ensure(false, 'local_browser_unavailable', 'Open setup from a desktop session with a default browser.');
+      ensure(false, 'local_browser_unavailable', 'Open the local window from a desktop session with a default browser.');
     }
     return {
       session_id: sessionId,
       expires_in_seconds: TOKEN_LIFETIME / 1000,
       state: 'local_window_open',
-      next: mode.kind === 'review' ? 'get_review_status' : 'setup_status',
+      next: mode.kind === 'review' ? 'get_review_status' : 'list_indexed_pdfs',
     };
   }
 
@@ -304,27 +292,7 @@ export class LocalUI {
     );
     const csrf = session.csrf;
     if (request.method === 'GET') {
-      if (mode.kind === 'setup') {
-        if (target.pathname === '/style') {
-          const engine = await this.getEngine();
-          const grant = engine.store.grant(text(target.searchParams, 'grant'), 'style');
-          const file = await import('../core/files.js').then((module) =>
-            module.stableFile(grant.path, 12 * 1024 * 1024)
-          );
-          const page = integer(target.searchParams, 'page', 1, 20000);
-          const isPdf = grant.path.toLowerCase().endsWith('.pdf');
-          const pdf = isPdf ? await engine.extractor.extract(file.bytes) : null;
-          const displayed = pdf?.pages[page - 1]?.raw ?? (isPdf ? '' : file.bytes.toString('utf8'));
-          send(
-            response,
-            200,
-            '투고규정 및 연구실 기준',
-            '<pre>' + html(limit(displayed, 18000)) + '</pre><p><a href="/">설정으로 돌아가기</a></p>'
-          );
-          return;
-        }
-        await this.setup(response, csrf);
-      } else if (mode.kind === 'link') {
+      if (mode.kind === 'link') {
         await this.links(response, csrf, mode, target.searchParams);
       } else if (target.pathname === '/context') {
         await this.context(response, mode.auditId, target.searchParams);
@@ -351,39 +319,6 @@ export class LocalUI {
       send(response, 200, '화면을 닫았습니다', '<p>데스크톱 앱으로 돌아가세요.</p>');
       response.once('finish', session.close);
       setImmediate(session.close);
-      return;
-    }
-    if (mode.kind === 'setup') {
-      if (target.pathname === '/initialize') {
-        await this.getEngine(true);
-        await this.setup(response, csrf, '공용 보관함을 만들었습니다.');
-        return;
-      }
-      const engine = await this.getEngine();
-      const role = text(data, 'role') as GrantRole;
-      let message = '';
-      if (target.pathname === '/grant') {
-        ensure(roles.includes(role), 'invalid_role', 'Choose a supported file or folder role.');
-        const grantId = await engine.localGrant(role, text(data, 'path'));
-        message = label[role] + ' 접근을 허용했습니다. ID ' + grantId;
-      } else if (target.pathname === '/policy') {
-        engine.localPolicy({
-          externalMetadata: data.has('externalMetadata'),
-          publicFullText: data.has('publicFullText'),
-          modelEvidence: data.has('modelEvidence'),
-        });
-        message = '전송 설정을 저장했습니다.';
-      } else if (target.pathname === '/revoke') {
-        engine.localRevoke(text(data, 'grant'));
-        message = '접근 권한을 해제했습니다. 원본과 로컬 캐시, 검토 이력은 남아 있습니다.';
-      } else if (target.pathname === '/backup') {
-        await engine.store.snapshot();
-        message = '공용 데이터 폴더의 backups에 백업을 만들었습니다.';
-      } else if (target.pathname === '/metadata') {
-        engine.localMetadata(JSON.parse(text(data, 'record')), text(data, 'reason'));
-        message = '보관함에 서지를 추가했습니다.';
-      } else ensure(false, 'unknown_action', 'Return to the setup window.');
-      await this.setup(response, csrf, message);
       return;
     }
     if (mode.kind === 'link') {
@@ -481,108 +416,6 @@ export class LocalUI {
         integer(data, 'offset', 0, 100000),
         '검토 내용을 저장했습니다.'
       );
-  }
-
-  private async setup(response: ServerResponse, csrf: string, message?: string) {
-    const engine = await this.getEngine().catch(() => null);
-    if (!engine) {
-      send(
-        response,
-        200,
-        '공용 보관함 설정',
-        '<p>두 앱에서 같은 폴더를 쓰는지 확인하세요. 이미 보관함이 있다면 새로 만들지 말고 MED_REF_HOME에 기존 데이터 폴더를 지정하세요.</p>' +
-          '<pre>' +
-          html(defaultHome()) +
-          '</pre>' +
-          form('/initialize', csrf, button('이 폴더에 공용 보관함 만들기')) +
-          form('/close', csrf, button('닫기'))
-      );
-      return;
-    }
-    const policy = engine.policy();
-    const grants = engine.store.all<Grant & { ordinal: number }>(
-      'SELECT *,ROW_NUMBER() OVER (PARTITION BY role ORDER BY created,id) ordinal FROM grants WHERE active=1 ORDER BY created,id LIMIT 200'
-    );
-    const offline = engine.offlineOnly();
-    const checkbox = (name: string, description: string, checked: boolean) =>
-      '<label><input type="checkbox" name="' +
-      name +
-      '"' +
-      (checked ? ' checked' : '') +
-      (offline && name !== 'modelEvidence' ? ' disabled' : '') +
-      '> ' +
-      html(description) +
-      '</label>';
-    const selected = grants
-      .map(
-        (grant) =>
-          '<li><strong>' +
-          html(label[grant.role]) +
-          ' ' +
-          grant.ordinal +
-          '</strong><br><code>' +
-          html(grant.path) +
-          '</code><br><small>' +
-          html(grant.id) +
-          '</small>' +
-          (grant.role === 'style' ? ' <a href="/style?grant=' + html(grant.id) + '">규정 읽기</a>' : '') +
-          form('/revoke', csrf, input('grant', grant.id) + button('권한 해제')) +
-          '</li>'
-      )
-      .join('');
-    send(
-      response,
-      200,
-      '보관함 설정',
-      banner(message) +
-        '<p>공용 보관함 ID ' +
-        html(engine.store.about().library_id) +
-        '</p>' +
-        '<h2>파일 및 폴더 접근 권한</h2><p>한 번에 한 경로씩 추가하세요. 권한을 해제하면 원본과 로컬 색인, 검토 이력은 그대로 유지됩니다.</p>' +
-        form(
-          '/grant',
-          csrf,
-          '<label>용도 <select name="role">' +
-            roles.map((role) => '<option value="' + role + '">' + html(label[role]) + '</option>').join('') +
-            '</select></label>' +
-            '<label>파일 또는 폴더의 절대 경로 <input name="path" type="text" placeholder="컴퓨터에서 경로를 복사한 뒤 여기에 붙여 넣으세요" required maxlength="3000" autocomplete="off"></label>' +
-            button('접근 허용')
-        ) +
-        '<ul>' +
-        selected +
-        '</ul><h2>외부 전송 설정</h2><p><strong>이 보관함을 사용하는 두 앱과 모든 프로젝트에 적용됩니다.</strong> 한 프로젝트만 공유하려면 별도 보관함을 사용하세요.</p>' +
-        (offline ? '<p>실습 보관함은 외부 서지 조회와 공개 원문 수집을 사용하지 않습니다.</p>' : '') +
-        form(
-          '/policy',
-          csrf,
-          checkbox(
-            'externalMetadata',
-            '서지와 출판 상태를 조회할 때 식별자와 검색어를 문헌 서비스에 보냅니다.',
-            policy.externalMetadata
-          ) +
-            checkbox(
-              'publicFullText',
-              '보유하지 않은 PDF를 찾을 때 식별자로 공개 원문을 요청합니다.',
-              policy.publicFullText
-            ) +
-            checkbox(
-              'modelEvidence',
-              '데스크톱 대화에 서지, 원고 일부와 PDF 근거 구절을 전달합니다.',
-              policy.modelEvidence
-            ) +
-            button('전송 설정 저장')
-        ) +
-        '<details><summary>서지 직접 입력</summary>' +
-        form(
-          '/metadata',
-          csrf,
-          '<label>서지 레코드 JSON<textarea name="record" rows="7" required></textarea></label><label>출처 또는 채택 사유 <input name="reason" type="text" required></label>' +
-            button('서지 저장')
-        ) +
-        '</details>' +
-        form('/backup', csrf, button('데이터베이스 백업')) +
-        form('/close', csrf, button('닫기'))
-    );
   }
 
   private async links(

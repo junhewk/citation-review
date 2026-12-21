@@ -11,10 +11,10 @@ import { Catalog } from '../src/providers/catalog.js';
 import { Extractor } from '../src/indexing/extractor.js';
 import { Indexer } from '../src/indexing/indexer.js';
 
-const [mode, directory, runtime] = process.argv.slice(2);
-assert.ok(process.env.MED_REF_HOME && runtime && directory);
+const [mode, directory, runtime, home] = process.argv.slice(2);
+assert.ok(home && runtime && directory);
 const folder = await realpath(directory);
-const store = await Store.open(undefined, mode !== 'resume');
+const store = await Store.open(home, mode !== 'resume');
 const catalog = new Catalog(store);
 const extractor = new Extractor(pathToFileURL(resolve(runtime) + sep));
 const jobs = new Jobs(store);

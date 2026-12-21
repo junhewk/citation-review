@@ -1,3 +1,7 @@
+import {
+  pdfDoiMentions
+} from "../lib/chunk-2TCQSAA7.mjs";
+
 // workers/pdf.ts
 import { parentPort, workerData } from "node:worker_threads";
 import { fileURLToPath } from "node:url";
@@ -54,7 +58,6 @@ async function extract(bytes, assets) {
     const headerOf = (text) => text.split(/(?:^|\n)\s*(?:references|bibliography|참고문헌)\s*(?:\n|$)/iu)[0];
     const firstPage = headerOf(pages[0]?.raw ?? "").slice(0, 12e3);
     const header = firstPage.slice(0, 4200);
-    const citationBlock = firstPage.replace(/(10\.\d{4,9}\/)[ \t]*\n[ \t]*/gu, "$1");
     const identifiers = (value) => [...value.matchAll(/^\s*(?:DOI|PMID|PMCID)\s*:?\s*(\S+)/gimu)].map(
       (match) => match[1].toLowerCase().replace(/[.,;]+$/u, "")
     );
@@ -73,7 +76,7 @@ async function extract(bytes, assets) {
         author: string("Author"),
         year: header.match(/\b(?:19|20)\d{2}\b/u)?.[0] ?? "",
         header,
-        citationBlock,
+        doiMentions: pdfDoiMentions(firstPage),
         segmentStarts,
         imageOnly: pages.every((page) => page.layout === "empty_or_image")
       },

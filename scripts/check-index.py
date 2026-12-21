@@ -19,17 +19,16 @@ await build({ entryPoints: ["scripts/index-check.ts"], platform: "node",
 
 
 def run(stage, folder, mode, executable):
-    env = dict(os.environ, MED_REF_HOME=str(stage / (folder.name + "-state")))
     result = subprocess.run(
-        [executable, str(stage / "check.mjs"), mode, str(folder), str(runtime)],
-        env=env, check=True, stdout=subprocess.PIPE, text=True, timeout=900,
+        [executable, str(stage / "check.mjs"), mode, str(folder), str(runtime), str(stage / (folder.name + "-state"))],
+        check=True, stdout=subprocess.PIPE, text=True, timeout=900,
     )
     return json.loads(result.stdout)
 
 
 def main():
     with tempfile.TemporaryDirectory(prefix="med-ref-check-") as directory:
-        stage = Path(directory)
+        stage = Path(directory).resolve()
         subprocess.run([
             node, "--input-type=module", "-e", build, str(stage / "check.mjs"),
         ], cwd=root, check=True)

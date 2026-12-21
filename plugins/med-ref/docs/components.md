@@ -18,7 +18,7 @@ PDF.js의 선택적 네이티브 캔버스 모듈은 포함하지 않는다. 이
 
 - [Node.js](https://nodejs.org/) 22.23.4 이상을 기준으로 한다. Node의 내장 [SQLite](https://www.sqlite.org/)에서 [FTS5](https://www.sqlite.org/fts5.html)와 [WAL](https://www.sqlite.org/wal.html)을 사용한다. 런타임과 해당 구성 요소의 고지는 Node 배포본에서 확인한다.
 - [python-hwpx 7.3.1](https://github.com/airmang/python-hwpx/tree/v7.3.1)은 Apache-2.0, [lxml 6.2.1](https://pypi.org/project/lxml/6.2.1/)은 BSD-3-Clause다. Python과 두 패키지는 별도로 설치한다. 설치본에는 이들을 호출하는 작업자 스크립트가 들어 있다.
-- DOC를 변환할 때 별도로 설치한 [LibreOffice](https://www.libreoffice.org/about-us/licenses/)를 실행한다. 변환기는 설치본에 포함하지 않는다.
+- DOC를 변환할 때 별도로 설치한 [msdoc2docx 0.36.7](https://pypi.org/project/msdoc2docx/0.36.7/)(MIT)을 사용한다. 변환기는 설치본에 포함하지 않는다.
 
 ## 개발과 검증
 

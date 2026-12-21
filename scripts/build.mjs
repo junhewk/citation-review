@@ -86,9 +86,11 @@ try {
     join(licenses, 'components.txt'),
     'PDF.js 4.10.38: Apache-2.0. See pdfjs/LICENSE and font and CMap notices in pdfjs/.\n' +
       'fflate 0.8.3, xmlchars 2.2.0 and Zod 4.6.7 use MIT. saxes 6.0.0 uses ISC. See notices here.\n' +
-      'Optional external tools: python-hwpx 7.3.1 (Apache-2.0) and LibreOffice (MPL-2.0). These tools are installed separately.\n'
+      'Optional external tools: python-hwpx 7.3.1 (Apache-2.0) and msdoc2docx 0.36.7 (MIT). These tools are installed separately.\n'
   );
-  await cp(join(root, 'workers', 'hwpx.py'), join(output, 'workers', 'hwpx.py'));
+  for (const name of ['doc.py', 'hwpx.py']) {
+    await cp(join(root, 'workers', name), join(output, 'workers', name));
+  }
   await scanRuntime(output);
   if (testing) {
     run(process.execPath, ['--test', '--test-concurrency=1', ...tests]);

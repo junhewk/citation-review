@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
-import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { ensure, failure, Fault, id, sha } from '../core/common.js';
 import { optionalExecutable, privateDir, stableFile } from '../core/files.js';
 import { applyDocx, scanDocx } from './docx.js';
@@ -83,33 +83,37 @@ export class Documents {
     try {
       return await work(folder);
     } finally {
-      await rm(folder, { recursive: true, force: true });
+      await rm(folder, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
     }
   }
 
-  private async python(folder: string, payload: object) {
+  private async python(folder: string, payload: object, worker: 'hwpx' | 'doc' = 'hwpx') {
     const path = await optionalExecutable('MED_REF_PYTHON');
-    ensure(
-      path,
-      'python_worker_unconfigured',
-      'Set MED_REF_PYTHON to a dedicated Python with python-hwpx 7.3.1 installed.'
-    );
-    const output = await run(
-      path,
-      ['-I', fileURLToPath(new URL('workers/hwpx.py', this.assets))],
-      folder,
-      payload
-    );
+    const doc = worker === 'doc';
+    const setup = doc
+      ? 'Set MED_REF_PYTHON to a dedicated Python with msdoc2docx 0.36.7 installed, or save a DOCX in Word.'
+      : 'Set MED_REF_PYTHON to a dedicated Python with python-hwpx 7.3.1 installed.';
+    ensure(path, doc ? 'doc_converter_unconfigured' : 'python_worker_unconfigured', setup);
+    const script = new URL('workers/' + worker + '.py', this.assets);
+    const output = await run(path, ['-I', fileURLToPath(script)], folder, payload);
     let response: WorkerReply;
     try {
       response = JSON.parse(output) as WorkerReply;
     } catch {
-      throw new Fault('hwpx_worker_failed', 'Check the pinned python-hwpx installation.');
+      throw new Fault(doc ? 'doc_conversion_failed' : 'hwpx_worker_failed', setup);
     }
+    if (response.error === 'doc_converter_unconfigured') throw new Fault(response.error, setup);
+    if (response.error === 'doc_fields_not_preserved')
+      throw new Fault(
+        response.error,
+        'Word fields would be lost. Save a DOCX copy in Word with fields intact.'
+      );
     ensure(
       !response.error,
-      response.error ?? 'hwpx_worker_failed',
-      'Check the document in Hancom and retry with an editable HWPX copy.'
+      response.error ?? (doc ? 'doc_conversion_failed' : 'hwpx_worker_failed'),
+      doc
+        ? 'Conversion could not be verified. Open the original in Word and save a DOCX copy.'
+        : 'Check the document in Hancom and retry with an editable HWPX copy.'
     );
     return response;
   }
@@ -124,58 +128,23 @@ export class Documents {
     };
     const [hwpx, doc] = await Promise.all([
       check(async () => (await this.python(this.home, { operation: 'probe' })).version ?? ''),
-      check(async () => {
-        const path = await optionalExecutable('MED_REF_SOFFICE');
-        ensure(
-          path,
-          'doc_converter_unconfigured',
-          'Set MED_REF_SOFFICE to LibreOffice or save an editable DOCX in Word.'
-        );
-        const output = await run(path, ['--version'], this.home);
-        return output.match(/LibreOffice(?:\s+Community)?\s+[\d.]+/iu)?.[0] ?? 'LibreOffice';
-      }),
+      check(async () => (await this.python(this.home, { operation: 'probe' }, 'doc')).version ?? ''),
     ]);
     return { md: { available: true }, docx: { available: true }, doc, hwpx, hwp: hwpx };
   }
 
-  private async office(data: Uint8Array, folder: string) {
-    const soffice = await optionalExecutable('MED_REF_SOFFICE');
-    ensure(
-      soffice,
-      'doc_converter_unconfigured',
-      'Set MED_REF_SOFFICE to LibreOffice or select a DOCX saved in Word.'
-    );
+  private async convertDoc(data: Uint8Array, folder: string) {
     const source = join(folder, 'source.doc');
-    const profile = join(folder, 'profile');
-    await mkdir(join(profile, 'user'), { recursive: true });
-    await writeFile(
-      join(profile, 'user', 'registrymodifications.xcu'),
-      '<?xml version="1.0" encoding="UTF-8"?><oor:items xmlns:oor="http://openoffice.org/2001/registry">' +
-        '<item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="MacroSecurityLevel" oor:op="fuse"><value>3</value></prop></item>' +
-        '<item oor:path="/org.openoffice.Office.Writer/Content/Update"><prop oor:name="Link" oor:op="fuse"><value>0</value></prop></item></oor:items>'
-    );
+    const target = join(folder, 'baseline.docx');
     await writeFile(source, data, { mode: 0o600 });
-    const version =
-      (await run(soffice, ['--version'], folder)).match(/LibreOffice(?:\s+Community)?\s+[\d.]+/iu)?.[0] ??
-      'LibreOffice';
-    await run(
-      soffice,
-      [
-        '-env:UserInstallation=' + pathToFileURL(profile).href,
-        '--headless',
-        '--norestore',
-        '--nodefault',
-        '--convert-to',
-        'docx:Office Open XML Text',
-        '--outdir',
-        folder,
-        source,
-      ],
-      folder
+    const response = await this.python(folder, { operation: 'convert', source, target }, 'doc');
+    const output = await stableFile(target, MANUSCRIPT_MAX).catch(() => null);
+    ensure(
+      output && response.version,
+      'doc_conversion_failed',
+      'Open the original in Word and save a DOCX copy.'
     );
-    const output = await stableFile(join(folder, 'source.docx'), MANUSCRIPT_MAX).catch(() => null);
-    ensure(output, 'doc_conversion_failed', 'Open the original in Word or LibreOffice and save a DOCX copy.');
-    return { data: output.bytes, version };
+    return { data: output.bytes, version: response.version, warnings: response.warnings ?? [] };
   }
 
   async scan(path: string): Promise<DocumentScan> {
@@ -197,12 +166,12 @@ export class Documents {
         'invalid_doc_input',
         'Choose a binary Word DOC file or a DOCX saved in Word.'
       );
-      const result = await this.temporary((folder) => this.office(data, folder));
+      const result = await this.temporary((folder) => this.convertDoc(data, folder));
       data = result.data;
       conversion = {
-        tool: 'libreoffice',
+        tool: 'msdoc2docx',
         version: result.version,
-        warnings: ['doc_conversion_visual_comparison_required'],
+        warnings: ['doc_conversion_visual_comparison_required', ...result.warnings],
       };
       paragraphs = scanDocx(data);
     } else if (outputFormat === 'hwpx') {

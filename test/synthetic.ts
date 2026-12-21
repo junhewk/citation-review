@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, realpath, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, realpath, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -15,6 +15,11 @@ export async function folder(root: string, name: string) {
   const path = join(root, name);
   await mkdir(path, { recursive: true });
   return path;
+}
+
+// NTFS junctions exercise the directory-link guard without elevated symlink privileges.
+export function directoryLink(target: string, path: string) {
+  return symlink(target, path, process.platform === 'win32' ? 'junction' : 'dir');
 }
 
 export function pdf(title: string, lines: string[], pages: number, last: string | string[], locked = false) {

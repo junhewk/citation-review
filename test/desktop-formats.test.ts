@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { copyFile, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
-import { pathToFileURL } from 'node:url';
 import { Documents } from '../src/documents/documents.js';
 import { editFingerprint, type Edit } from '../src/documents/types.js';
 import { parseExchange, writeExchange } from '../src/providers/exchange.js';
@@ -11,7 +10,6 @@ import { Catalog, type SourceRecord } from '../src/providers/catalog.js';
 import { Store } from '../src/storage/store.js';
 import { temporary, folder } from './synthetic.js';
 
-const office = process.env.MED_REF_SOFFICE;
 const python = process.env.MED_REF_PYTHON;
 const practice = join(process.cwd(), 'practice');
 
@@ -25,6 +23,47 @@ function identity({ bib }: SourceRecord) {
     year: bib.year,
   };
 }
+
+test('RIS deduplicates resolver DOIs and holds conflicting publisher fields', () => {
+  const source = [
+    'TY  - JOUR',
+    'TI  - Publisher test',
+    'UR  - https://doi.org/10.0000/one',
+    'M3  - doi:10.0000/one',
+    'ER  - ',
+  ].join('\n');
+  const matching = parseExchange(source, 'ris');
+  assert.deepEqual(matching.records[0].bib.identifiers, [{ type: 'doi', value: '10.0000/one' }]);
+  const conflict = parseExchange(source.replace('doi:10.0000/one', 'doi:10.0000/two'), 'ris');
+  assert.deepEqual(conflict.records[0].bib.identifiers, []);
+  assert.match(conflict.warnings.join(' '), /conflicting DOI/);
+
+  const explicit = (doi: string, url: string) =>
+    parseExchange(
+      [
+        'TY  - JOUR',
+        'TI  - Test',
+        'JO  - J Test',
+        'JF  - Journal of Tests',
+        'JA  - J Test',
+        'DO  - ' + doi,
+        'UR  - https://doi.org/' + url,
+        'ER  - ',
+      ].join('\n'),
+      'ris'
+    );
+  for (const doi of ['10.1000/abc', '10.1002/(SICI)1097-0142(1996)77:1']) {
+    const result = explicit(doi, encodeURI(doi).replace(':', '%3A') + '/?ref=publisher#article');
+    const bib = result.records[0].bib;
+    assert.deepEqual(bib.identifiers, [{ type: 'doi', value: doi.toLowerCase() }]);
+    assert.equal(bib.journal, 'Journal of Tests');
+    assert.equal(bib.journalAbbreviation, 'J Test');
+    assert.deepEqual(result.warnings, []);
+  }
+  const other = explicit('10.1000/abc', '10.1000/abd');
+  assert.deepEqual(other.records[0].bib.identifiers, [{ type: 'doi', value: '10.1000/abc' }]);
+  assert.match(other.warnings.join(' '), /conflicting DOI/);
+});
 
 test('T13: three import formats agree on Korean study titles, authors and identifiers', async () => {
   let expected;
@@ -84,25 +123,27 @@ test('T13: EndNote accession numbers represent PMIDs only with PubMed provenance
   assert.ok(other.warnings.length);
 });
 
+test(
+  'DOC conversion rejects flattened Word fields before storing a baseline',
+  { skip: !python },
+  async () => {
+    await temporary('med-ref-fields-', async (base) => {
+      const docs = new Documents(base, new URL('.', import.meta.url));
+      const source = join(process.cwd(), 'fixtures', 'legacy', 'field.doc');
+      await assert.rejects(docs.scan(source), { code: 'doc_fields_not_preserved' });
+      await assert.rejects(readdir(join(base, 'baselines')), { code: 'ENOENT' });
+    });
+  }
+);
+
 for (const input of ['md', 'docx', 'doc', 'hwpx', 'hwp']) {
-  const skip = (input === 'doc' && !office) || (input.startsWith('hwp') && !python);
+  const skip = (input === 'doc' || input.startsWith('hwp')) && !python;
   test('T08/T09: apply, reopen and compare the eight markers in ' + input, { skip }, async () => {
     await temporary('med-ref-formats-', async (base) => {
       const work = await folder(base, '한글 경로 (실습)');
       const path = join(work, '원고.' + input);
       if (input === 'doc') {
-        const profile = pathToFileURL(join(base, 'lo-profile')).href;
-        const source = join(work, '원고.docx');
-        await copyFile(join(practice, 'student.docx'), source);
-        execFileSync(office!, [
-          '-env:UserInstallation=' + profile,
-          '--headless',
-          '--convert-to',
-          'doc:MS Word 97',
-          '--outdir',
-          work,
-          source,
-        ]);
+        await copyFile(join(process.cwd(), 'fixtures', 'legacy', 'student.doc'), path);
       } else if (input.startsWith('hwp')) {
         // The experimental writer is used only to generate a disposable legacy test input.
         const generate = [
@@ -122,6 +163,10 @@ for (const input of ['md', 'docx', 'doc', 'hwpx', 'hwp']) {
       const source = await readFile(path);
       const docs = new Documents(base, new URL('.', import.meta.url));
       const scan = await docs.scan(path);
+      if (input === 'doc') {
+        assert.equal(scan.conversion?.tool, 'msdoc2docx');
+        assert.equal(scan.conversion?.version, '0.36.7');
+      }
       if (input === 'hwp') {
         const baseline = join(base, 'baselines', scan.baselineHash + '.hwpx');
         await writeFile(baseline, 'incomplete');

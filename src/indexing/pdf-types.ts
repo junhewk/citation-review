@@ -1,4 +1,6 @@
-export const EXTRACTOR = 'pdfjs-4.10.38-med-ref-3';
+import type { DoiMention } from '../providers/doi.js';
+
+export const EXTRACTOR = 'pdfjs-4.10.38-med-ref-5';
 export const PDF_MAX = 128 * 1024 * 1024;
 
 export type PdfIdentity = {
@@ -6,7 +8,7 @@ export type PdfIdentity = {
   author: string;
   year: string;
   header: string;
-  citationBlock?: string;
+  doiMentions?: DoiMention[];
   segmentStarts?: number[];
   imageOnly?: boolean;
 };

@@ -4,18 +4,16 @@
 This exercises the package entry points. It does not impersonate a GUI acceptance run.
 """
 import argparse
-from contextlib import ExitStack, closing
+from contextlib import ExitStack
 import json
 import os
 from pathlib import Path
 from queue import Empty, Queue
 import shutil
-import sqlite3
 import subprocess
 import tempfile
 from threading import Thread
 from time import monotonic, sleep
-from uuid import uuid4
 import zipfile
 
 from package import DIST, MARKET, ROOT, inspect_file, read_json
@@ -93,7 +91,7 @@ def profile(directory):
         "XDG_CONFIG_HOME": home / ".config",
         "LOCALAPPDATA": home / "AppData/Local",
         "APPDATA": home / "AppData/Roaming",
-        "MED_REF_HOME": directory / "공유 색인 (임시)",
+        "MED_REF_HOME": directory / "unused-legacy-home",
     }
     env = {k: os.environ[k] for k in ("PATH", "TMPDIR", "SYSTEMROOT", "TEMP", "TMP", "LANG") if k in os.environ}
     for name, folder in isolated.items():
@@ -129,8 +127,7 @@ class Server:
         args = [v.replace(path_variable, str(bundle)) for v in config["args"]]
         settings = dict(env)
         for key, value in config.get("env", {}).items():
-            if key == "MED_REF_HOME":
-                continue
+            assert key not in ("MED_REF_HOME", "MED_REF_LIBRARY_ID")
             settings[key] = value
         self.process = subprocess.Popen(
             [node, *args], cwd=bundle, env=settings, stdin=subprocess.PIPE,
@@ -197,16 +194,30 @@ class Server:
         })
         assert "tools" in hello["capabilities"]
         self.request("notifications/initialized", {}, notify=True)
-        names = {item["name"] for item in self.request("tools/list", {})["tools"]}
-        required = {"doctor", "register_library", "scan_manuscript", "start_audit",
-                    "record_assessment", "open_review", "export_manuscript"}
-        assert not required - names, sorted(required - names)
-        assert "approve" not in names
+        catalog = self.request("tools/list", {})["tools"]
+        names = {item["name"] for item in catalog}
+        assert names == {"doctor", "open_project", "read", "run"}
+        self.actions = {}
+        for item in catalog:
+            if item["name"] in ("read", "run"):
+                for action in item["inputSchema"]["properties"]["action"]["enum"]:
+                    self.actions[action] = item["name"]
+        assert not {"approve", "setup", "setup_status"}.intersection(self.actions)
+        assert {"register_library", "start_audit", "open_review", "record_assessment"} <= self.actions.keys()
+        self.workspace = None
         return names
 
     def call(self, name, *, expect_error=None, **arguments):
+        if name in self.actions:
+            arguments = dict(workspace=self.workspace, action=name, args=arguments)
+            name = self.actions[name]
+        elif name == "doctor" and self.workspace:
+            arguments["workspace"] = self.workspace
         result = self.request("tools/call", {"name": name, "arguments": arguments})
-        payload = result.get("structuredContent") or json.loads(result["content"][0]["text"])
+        assert "structuredContent" not in result
+        payload = json.loads(result["content"][0]["text"])
+        if name == "open_project" and not result.get("isError"):
+            self.workspace = payload["workspace"]
         if expect_error:
             assert result.get("isError") and payload.get("code") == expect_error, name
         elif result.get("isError"):
@@ -224,12 +235,8 @@ class Server:
         raise TimeoutError("job_status")
 
 
-def setup_fixture(directory, plugin, env, node):
-    """Seed test-only path choices in this disposable profile. Never seed an approval."""
-    subprocess.run([node, str(plugin / "server/index.mjs"), "init"], env=env, cwd=plugin,
-                   check=True, capture_output=True, timeout=20)
-    db = Path(env["MED_REF_HOME"]) / "library.sqlite3"
-    assert db.is_file() and db.resolve().is_relative_to(directory.resolve())
+def project_fixture(directory, plugin):
+    """Use ordinary project-relative paths through MCP, without direct DB access."""
     source = plugin / "practice"
     folder = directory / "실습 (사본)"
     shutil.copytree(source, folder)
@@ -237,29 +244,16 @@ def setup_fixture(directory, plugin, env, node):
     second.mkdir()
     (folder / "library/B.pdf").rename(second / "B.pdf")
     (folder / "out").mkdir()
-    fixtures = [
-        ("library", "library"), ("library", "second"), ("references", "mock-records.json"),
-        ("manuscript", "student.docx"), ("note", "ISO 3950.md"), ("style", "jos-example.json"),
-        ("output", "out"),
-    ]
-    grants = {}
-    with closing(sqlite3.connect(db)) as connection, connection:
-        for i, (role, name) in enumerate(fixtures):
-            selected = (folder / name).resolve(strict=True)
-            assert selected.is_relative_to(folder.resolve())
-            grants[name] = str(uuid4())
-            connection.execute("INSERT INTO grants(id,role,path,active,created) VALUES (?,?,?,1,?)",
-                               (grants[name], role, str(selected), i))
-    return grants
+    return str(folder.resolve())
 
 
-def audit_fixture(a, b, grants):
-    assert a.call("import_references", grant_id=grants["mock-records.json"])["imported"] == 7
-    assert b.call("import_references", grant_id=grants["ISO 3950.md"])["imported"] == 1
+def audit_fixture(a, b):
+    assert a.call("import_references", path="mock-records.json")["imported"] == 7
+    assert b.call("import_references", path="ISO 3950.md")["imported"] == 1
     for i, (writer, reader, folder, pmid) in enumerate([
         (a, b, "library", "99000001"), (b, a, "second", "99000002"),
     ]):
-        request = dict(grant_id=grants[folder], request_id="install-" + str(i))
+        request = dict(path=folder, request_id="install-" + str(i))
         data = writer.call("register_library", **request)
         assert data == reader.call("register_library", **request)
         reader.call("register_library", **request, recursive=False, expect_error="request_id_reused")
@@ -269,24 +263,26 @@ def audit_fixture(a, b, grants):
         result = reader.call("resolve_reference", reference={"type": "pmid", "value": pmid})
         assert result["versions"][0]["pdf_count"] == 1
         assert "title" not in result["versions"][0]
-    scan = a.call("scan_manuscript", grant_id=grants["student.docx"])
+    scan = a.call("scan_manuscript", path="student.docx")
     project = scan["project_id"]
     assert scan["markers"] == 8
-    b.call("prepare_style", project_id=project, grant_id=grants["jos-example.json"])
+    b.call("prepare_style", project_id=project, path="jos-example.json")
     task = a.call("start_audit", project_id=project, request_id="audit-1")
     b.wait(task["job_id"])
     audit_id = task["audit_id"]
     report = b.call("review_report", audit_id=audit_id)
     assert report["preview_numbers"] == [1, 2, 1, 3, 4, 5, 6, 2]
     assert report["distinct_cited_works"] == 6
-    assert report["checks"][4]["issue"] == "full_text_missing"
-    assert report["checks"][6]["issue"] == "retracted_version"
-    assert report["checks"][5]["last_page"] == 81
+    issues = {position: group.get("issue") for group in report["groups"] for position in group["positions"]}
+    assert issues[5] == "full_text_missing"
+    assert issues[7] == "retracted_version"
+    check = b.call("next_check", audit_id=audit_id, detail=True, cursor=5, limit=1)["checks"][0]
+    assert check["last_page"] == 81
     rendered = json.dumps(report, ensure_ascii=False)
     assert not any(item in rendered for item in ["Synthetic study", "참여했다", "student.docx", "week 8"])
-    a.call("read_context", citation_id=report["checks"][5]["citation_id"], pdf_page=81,
+    a.call("read_context", citation_id=check["citation_id"], pdf_page=81,
            expect_error="local_review_required")
-    b.call("export_manuscript", audit_id=audit_id, output_id=grants["out"],
+    b.call("export_manuscript", audit_id=audit_id, path="out",
            expect_error="human_approval_required")
     assert not a.call("get_review_status", audit_id=audit_id)["approved"]
     return audit_id
@@ -309,15 +305,7 @@ def verify(directory, options):
         fresh.connect()
         assert fresh.call("doctor")["initialized"] is False
     assert not (Path(env["MED_REF_HOME"]) / "library.sqlite3").exists()
-    pinned = {**env, "MED_REF_LIBRARY_ID": "00000000000000000000000000000001"}
-    for node, bundle in ((options.node, plugin), (options.second_node, extension)):
-        attempt = subprocess.run(
-            [node, str(bundle / "server/index.mjs"), "init"], env=pinned, cwd=bundle,
-            capture_output=True, text=True, timeout=20,
-        )
-        assert attempt.returncode != 0 and '"code":"database_missing"' in attempt.stderr
-        assert not any(Path(env["MED_REF_HOME"]).iterdir()), "Pinned ID created a different database"
-    grants = setup_fixture(directory, plugin, env, options.node)
+    project = project_fixture(directory, plugin)
     with ExitStack() as stack:
         a = Server(options.node, plugin, env)
         stack.callback(a.close)
@@ -325,6 +313,10 @@ def verify(directory, options):
         stack.callback(b.close)
         names = a.connect()
         assert sorted(names) == sorted(b.connect())
+        a.call("open_project", project_dir=project)
+        b.call("open_project", project_dir=project)
+        assert (Path(project) / ".med-ref/library.sqlite3").is_file()
+        assert not any(Path(env["MED_REF_HOME"]).iterdir())
         first, second = a.call("doctor"), b.call("doctor")
         assert first["library_id"] and first["library_id"] == second["library_id"]
         assert first["fts5"] and second["fts5"]
@@ -338,16 +330,26 @@ def verify(directory, options):
                 assert formats[extension_name]["code"] == "python_worker_unconfigured"
         assert env["MED_REF_HOME"] not in json.dumps([first, second], ensure_ascii=False)
         assert first["policy"] == second["policy"] and not any(first["policy"].values())
-        audit_id = audit_fixture(a, b, grants)
+        audit_id = audit_fixture(a, b)
         assert not any((directory / "실습 (사본)/out").iterdir())
     with ExitStack() as stack:
         restarted = Server(options.node, plugin, env)
         stack.callback(restarted.close)
         restarted.connect()
+        restarted.call("open_project", project_dir=project)
         assert restarted.call("doctor")["library_id"] == first["library_id"]
         assert len(restarted.call("list_indexed_pdfs")["files"]) == 5
         assert restarted.call("review_report", audit_id=audit_id)["citations"] == 8
-    print(json.dumps({"tools": len(names), "shared_library": True, "restart": True,
+        request = dict(manuscript="student.md", style="jos-example.json", request_id="short-audit")
+        report = restarted.call("audit", **request)
+        assert restarted.call("audit", **request) == report
+        if report.get("job_id"):
+            restarted.wait(report["job_id"])
+            report = restarted.call("review_report", audit_id=report["audit_id"])
+        assert report["citations"] == 8
+        assert sum(len(group["positions"]) for group in report["groups"]) == 8
+        assert "checks" not in report and "blob_hash" not in json.dumps(report)
+    print(json.dumps({"tools": len(names), "same_project": True, "restart": True,
                       "bidirectional": True, "local_only": True, "approval_required": True,
                       "installed_via_cli": bool(options.codex), "desktop_gui": "untested",
                       **({"git_index_matches_marketplace": True} if options.check_git else {})}))

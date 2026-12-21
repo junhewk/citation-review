@@ -1,32 +1,12 @@
-import { Engine } from './core/engine.js';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { ensure, failure, json } from './core/common.js';
+import { openProject, projectFolder } from './core/project.js';
 import { demo } from './local/demo.js';
-import { LocalUI } from './local/review-ui.js';
 import { serveStdio } from './adapters/mcp.js';
 
 const assets = new URL('.', import.meta.url);
 const [major, minor, patch] = process.versions.node.split('.').map(Number);
-let engine: Engine | undefined;
-let opening: Promise<Engine> | undefined;
-
-async function getEngine(create = false) {
-  if (engine) return engine;
-  if (opening && create) {
-    const existing = await opening.catch(() => null);
-    if (existing) return existing;
-  }
-  if (!opening) {
-    opening = Engine.open(assets, { create })
-      .then((result) => {
-        engine = result;
-        return result;
-      })
-      .finally(() => {
-        opening = undefined;
-      });
-  }
-  return opening;
-}
 
 async function main() {
   ensure(
@@ -34,36 +14,47 @@ async function main() {
     'node_version_unsupported',
     'Use Node.js 22.23.4 or a newer supported runtime.'
   );
-  const args = process.argv.slice(2);
-  if (!args.length || (args.length === 1 && args[0] === 'stdio')) {
-    const ui = new LocalUI(getEngine);
-    try {
-      // Recover orphaned jobs even before the first tool call.
-      await getEngine().catch(() => undefined);
-      await serveStdio(getEngine, ui);
-    } finally {
-      await ui.close();
-    }
-    return;
-  }
-  ensure(args.length === 1, 'invalid_command', 'Use init, doctor, backup, demo, or stdio.');
-  if (args[0] === 'demo') {
+  const [command = 'stdio', directory, ...options] = process.argv.slice(2);
+  if (command === 'stdio' && !directory) return serveStdio(assets);
+  if (command === 'demo' && !directory) {
     process.stdout.write(JSON.stringify(await demo(assets), null, 2) + '\n');
     return;
   }
   ensure(
-    ['init', 'doctor', 'backup'].includes(args[0]),
+    directory && ['init', 'doctor', 'backup', 'policy'].includes(command),
     'invalid_command',
-    'Use init, doctor, backup, demo, or stdio.'
+    'Use stdio, demo, or init|doctor|backup|policy followed by an absolute project folder.'
   );
-  const core = await getEngine(args[0] === 'init');
-  const result =
-    args[0] === 'doctor'
-      ? await core.doctor()
-      : args[0] === 'backup'
-        ? { backup: await core.store.snapshot() }
-        : core.store.about();
-  process.stdout.write(json(result) + '\n');
+  const root = await projectFolder(directory);
+  ensure(
+    command === 'init' || existsSync(join(root, '.med-ref')),
+    'project_required',
+    'Run init with the absolute project folder first.'
+  );
+  const engine = await openProject(assets, root, command === 'init');
+  try {
+    let result;
+    if (command === 'policy') {
+      ensure(
+        options.length &&
+          options.every((option) => ['off', 'metadata', 'pdf', 'evidence'].includes(option)) &&
+          (!options.includes('off') || options.length === 1),
+        'invalid_policy',
+        'Specify off or the full list of permissions to enable from metadata, pdf and evidence.'
+      );
+      engine.localPolicy({
+        externalMetadata: options.includes('metadata'),
+        publicFullText: options.includes('pdf'),
+        modelEvidence: options.includes('evidence'),
+      });
+      result = engine.policy();
+    } else if (command === 'doctor') result = await engine.doctor();
+    else if (command === 'backup') result = { backup: await engine.store.snapshot() };
+    else result = engine.store.about();
+    process.stdout.write(json(result) + '\n');
+  } finally {
+    await engine.close();
+  }
 }
 
 try {
@@ -71,6 +62,4 @@ try {
 } catch (error) {
   process.stderr.write(json(failure(error)) + '\n');
   process.exitCode = 1;
-} finally {
-  await engine?.close();
 }

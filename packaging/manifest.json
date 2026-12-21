@@ -2,8 +2,8 @@
   "manifest_version": "0.4",
   "name": "med-ref",
   "display_name": "med-ref",
-  "version": "0.1.2",
-  "description": "내 PDF에서 인용 근거를 확인하고 연구자가 승인한 원고의 사본과 참고문헌을 만듭니다.",
+  "version": "0.2.0",
+  "description": "프로젝트 폴더의 PDF와 원고 인용을 대조합니다. open_project에 이 컴퓨터의 프로젝트 절대 경로를 지정하세요.",
   "author": {
     "name": "med-ref"
   },
@@ -22,38 +22,17 @@
         "${__dirname}/server/index.mjs"
       ],
       "env": {
-        "MED_REF_HOME": "${user_config.data_directory}",
         "MED_REF_PYTHON": "${user_config.python}",
-        "MED_REF_SOFFICE": "${user_config.soffice}",
-        "MED_REF_LIBRARY_ID": "${user_config.library_id}",
         "MED_REF_PUBMED_KEY": "${user_config.pubmed_key}",
         "MED_REF_OPENALEX_KEY": "${user_config.openalex_key}"
       }
     }
   },
   "user_config": {
-    "data_directory": {
-      "type": "directory",
-      "title": "공용 데이터 폴더",
-      "description": "기본 경로를 쓰려면 비워 두세요. 다른 경로를 쓸 때는 두 앱에서 같은 로컬 폴더를 지정하세요. 원문 PDF는 별도 등록합니다.",
-      "required": false
-    },
     "python": {
       "type": "file",
-      "title": "한글 문서용 Python",
-      "description": "HWP 또는 HWPX를 쓰는 경우 전용 환경의 Python 실행 파일을 선택하세요.",
-      "required": false
-    },
-    "soffice": {
-      "type": "file",
-      "title": "DOC 변환용 LibreOffice",
-      "description": "DOC를 읽으려면 설치한 LibreOffice의 soffice 실행 파일을 선택하세요.",
-      "required": false
-    },
-    "library_id": {
-      "type": "string",
-      "title": "보관함 식별자 확인",
-      "description": "처음에는 비워 두세요. 이미 만든 보관함만 열려면 doctor에서 확인한 library_id를 입력하세요.",
+      "title": "DOC, HWP 및 HWPX용 Python",
+      "description": "DOC는 msdoc2docx 0.36.7, HWP와 HWPX는 python-hwpx 7.3.1이 설치된 환경의 Python 실행 파일을 선택하세요.",
       "required": false
     },
     "pubmed_key": {

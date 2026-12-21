@@ -69,6 +69,52 @@ test('T06: keep short coordinated subjects and ignore a preceding sentence marke
   assert.notDeepEqual(dose.claims, changedUnit.claims);
 });
 
+test('a second queued audit accounts for changed PDF roots and new bibliography records', async () => {
+  await temporary('med-ref-audit-inputs-', async (base) => {
+    const engine = await Engine.open(new URL('.', import.meta.url), { home: join(base, 'db'), create: true });
+    try {
+      const late = await folder(base, 'late');
+      const title = 'A late synthetic study';
+      await writeFile(join(late, 'late.pdf'), pdf(title, ['Kim J', '2025', 'PMID 76543'], 2, 'Results.'));
+      const path = join(base, 'draft.md');
+      await writeFile(path, 'Claim [PMID 76543].');
+      const grant = await engine.localGrant('library', late);
+      const scan = await engine.scanManuscript(await engine.localGrant('manuscript', path));
+      await engine.prepareStyle({ projectId: scan.project_id });
+      const start = () => engine.audits.start(scan.project_id);
+      const first = start();
+      assert.equal(start().audit_id, first.audit_id);
+      engine.index.register(grant);
+      const second = start();
+      assert.notEqual(second.audit_id, first.audit_id);
+      const importPaper = () =>
+        engine.catalog.save(
+          {
+            bib: {
+              title,
+              kind: 'article',
+              authors: ['Kim J'],
+              year: '2025',
+              identifiers: [{ type: 'pmid', value: '76543' }],
+            },
+            edition: 'published',
+            events: [],
+          },
+          'imported'
+        );
+      importPaper();
+      const third = start();
+      assert.notEqual(third.audit_id, second.audit_id);
+      importPaper();
+      assert.equal(start().audit_id, third.audit_id);
+      assert.equal((await engine.jobs.wait(third.job_id)).state, 'complete');
+      assert.equal(engine.audits.view(third.audit_id, 0, 1).checks[0].availability, 'full_text');
+    } finally {
+      await engine.close();
+    }
+  });
+});
+
 test('T05/T10/T14: corroborate a late DOI, ignore document commands and reject a replaced PDF', async () => {
   await temporary('med-ref-sources-', async (root) => {
     const home = join(root, 'data');
@@ -130,7 +176,7 @@ test('T05/T10/T14: corroborate a late DOI, ignore document commands and reject a
       });
       assert.deepEqual(
         app
-          .setupStatus()
+          .projectStatus()
           .grants.filter((g) => g.role === 'output')
           .map((g) => g.grant_id),
         [outputId]

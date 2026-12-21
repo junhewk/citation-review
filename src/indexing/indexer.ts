@@ -143,6 +143,7 @@ export class Indexer {
         continue;
       }
       for (const item of entries) {
+        if (item.name.toLowerCase() === '.med-ref') continue;
         if (item.isSymbolicLink()) {
           skippedLinks++;
           continue;

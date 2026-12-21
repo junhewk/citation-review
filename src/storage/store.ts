@@ -1,8 +1,9 @@
 import { DatabaseSync, backup, type SQLInputValue } from 'node:sqlite';
 import { chmodSync, existsSync, lstatSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { date, ensure, envPath, fromJson, id, json, now } from '../core/common.js';
-import { canonical, defaultHome, privateDir } from '../core/files.js';
+import { mkdir } from 'node:fs/promises';
+import { basename, dirname, isAbsolute, join } from 'node:path';
+import { date, ensure, fromJson, id, json, now } from '../core/common.js';
+import { canonical, exactPath, inside, privateDir } from '../core/files.js';
 
 const SCHEMA_VERSION = 1;
 const schema = `
@@ -149,24 +150,61 @@ export class Store {
   private constructor(
     readonly db: DatabaseSync,
     readonly home: string,
-    readonly filename: string
+    readonly filename: string,
+    readonly projectDir?: string
   ) {}
 
-  static async open(home = defaultHome(), create = false) {
-    const expected = envPath('MED_REF_LIBRARY_ID');
-    const directory =
-      create && !expected ? await privateDir(home) : await canonical(home, 'directory').catch(() => null);
+  static async open(home: string, create = false, projectDir?: string) {
+    const root =
+      projectDir === undefined ? undefined : await exactPath(projectDir, 'directory', 'invalid_project');
+    if (root) {
+      const parent = dirname(home);
+      ensure(
+        basename(home) === '.med-ref' &&
+          (parent === root || (await exactPath(parent, 'directory', 'invalid_data_home')) === root),
+        'invalid_data_home',
+        'Use the .med-ref folder inside the project.'
+      );
+      home = join(root, '.med-ref');
+      if (create) {
+        await mkdir(home, { mode: 0o700 }).catch((error: NodeJS.ErrnoException) => {
+          if (error.code !== 'EEXIST') throw error;
+        });
+      }
+    }
+    const directory = root
+      ? await exactPath(home, 'directory', 'invalid_data_home')
+      : create
+        ? await privateDir(home)
+        : await canonical(home, 'directory');
     ensure(
-      directory || !expected,
-      'database_missing',
-      'Reconnect the original data directory for the configured library ID.'
+      root
+        ? dirname(directory) === root && basename(directory).toLowerCase() === '.med-ref'
+        : directory === home,
+      'invalid_data_home',
+      'Use a real project data folder.'
     );
-    ensure(
-      directory,
-      'setup_required',
-      'Select or create the shared library using local setup. Reconnect an existing drive first.'
-    );
+    let rootBinding: string[] | undefined;
+    if (root) {
+      const info = lstatSync(root, { bigint: true });
+      ensure(info.isDirectory(), 'invalid_project', 'Use a real project folder.');
+      rootBinding = [root, info.dev.toString(), info.ino.toString()];
+    }
     const pin = join(directory, 'library.id');
+    for (const name of [
+      'library.id',
+      'library.sqlite3',
+      'library.sqlite3-wal',
+      'library.sqlite3-shm',
+      'library.sqlite3-journal',
+    ]) {
+      const file = lstatSync(join(directory, name), { throwIfNoEntry: false });
+      ensure(
+        !file || (file.isFile() && file.nlink === 1),
+        'invalid_database_path',
+        'Use regular, unlinked project database files.'
+      );
+    }
     const pinned = existsSync(pin);
     if (pinned) {
       const file = lstatSync(pin);
@@ -179,11 +217,11 @@ export class Store {
     const filename = join(directory, 'library.sqlite3');
     const existed = existsSync(filename);
     ensure(
-      existed || (!pinned && !expected),
+      existed || !pinned,
       'database_missing',
       'Restore library.sqlite3 from a backup in this data directory.'
     );
-    ensure(existed || create, 'setup_required', 'Create the shared library in the local setup window.');
+    ensure(existed || create, 'project_required', 'Call open_project with the project folder.');
     if (existed) {
       const file = lstatSync(filename);
       ensure(
@@ -192,13 +230,13 @@ export class Store {
         'Choose a local directory with a regular med-ref database.'
       );
       ensure(
-        file.size > 0 || (!pinned && !expected),
+        file.size > 0 || !pinned,
         'database_missing',
         'Restore the empty database from the original library backup.'
       );
     }
     const db = new DatabaseSync(filename, { timeout: 5000, allowExtension: false });
-    const store = new Store(db, directory, filename);
+    const store = new Store(db, directory, filename, root);
     try {
       db.exec('PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;');
       const version = store.one<{ user_version: number }>('PRAGMA user_version')!.user_version;
@@ -207,14 +245,13 @@ export class Store {
         'newer_database',
         'Use the same or newer med-ref build in both hosts.'
       );
-      if (pinned || expected) {
+      if (pinned) {
         ensure(version !== 0, 'database_uninitialized', 'Restore the original library database.');
         const existingId = store.get<string>('library_id');
         ensure(
-          (!expected || expected === existingId) &&
-            (!pinned || readFileSync(pin, 'utf8').trim() === existingId),
+          readFileSync(pin, 'utf8').trim() === existingId,
           'library_id_mismatch',
-          'Point both hosts to the same original library.'
+          'Restore the project database and its matching identity file.'
         );
       }
       if (process.platform !== 'win32') chmodSync(filename, 0o600);
@@ -227,11 +264,7 @@ export class Store {
           'Use the same or newer med-ref build in both hosts.'
         );
         if (current === 0) {
-          ensure(
-            create,
-            'database_uninitialized',
-            'Finish creating the shared library from the local setup window.'
-          );
+          ensure(create, 'database_uninitialized', 'Open the project to initialize its database.');
           ensure(
             !store.one("SELECT name FROM sqlite_master WHERE type = 'table'"),
             'unknown_database',
@@ -240,7 +273,30 @@ export class Store {
           db.exec(schema);
           store.run('INSERT INTO settings VALUES (?,?)', 'library_id', json(id()));
           store.run('INSERT INTO settings VALUES (?,?)', 'policy', json(localPolicy));
+          if (rootBinding) store.set('project_root', rootBinding);
           db.exec('PRAGMA user_version = 1');
+        } else {
+          const binding = store.one<{ value: string }>("SELECT value FROM settings WHERE key='project_root'");
+          const recovery = 'Restore the original project folder or move its .med-ref aside and reindex.';
+          if (binding)
+            ensure(root && fromJson<string[]>(binding.value)[0] === root, 'project_moved', recovery);
+          if (root && rootBinding) {
+            for (const row of store.all<Grant>('SELECT * FROM grants WHERE active=1')) {
+              ensure(
+                isAbsolute(row.path) && inside(root, row.path) && !inside(directory, row.path),
+                'project_moved',
+                recovery
+              );
+            }
+            // Legacy projects and backups restored at the original path retain
+            // history, but must not inherit transfer consent or cached results.
+            if (binding?.value !== json(rootBinding)) {
+              store.set('project_root', rootBinding);
+              store.set('policy', localPolicy);
+              store.set('policy_revision', id());
+              store.run('DELETE FROM requests WHERE result IS NOT NULL');
+            }
+          }
         }
       });
       const libraryId = store.get<string>('library_id');
@@ -306,7 +362,7 @@ export class Store {
     ensure(
       row && (!role || row.role === role),
       'grant_required',
-      'Select this input or output in the local setup window.'
+      'Select an input or output inside the project.'
     );
     return row;
   }

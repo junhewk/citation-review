@@ -62,10 +62,10 @@ button[name="op"] { color: #ffffff; background: var(--teal); }
 button[name="op"]:hover { background: var(--teal-dark); }
 button[name="op"][value="finalize"] { background: var(--navy); }
 button[name="op"][value="finalize"]:hover { background: #0f2830; }
-form[action="/close"] button, form[action="/revoke"] button {
+form[action="/close"] button {
   color: var(--muted); background: transparent; border-color: var(--line);
 }
-form[action="/close"] button:hover, form[action="/revoke"] button:hover { background: var(--tint); color: var(--navy); }
+form[action="/close"] button:hover { background: var(--tint); color: var(--navy); }
 
 a { color: var(--teal); }
 a:hover { color: var(--navy); }
@@ -88,15 +88,8 @@ main > ul > li { background: var(--surface); padding: 1rem; border: 1px solid va
 main, fieldset, li, form, code, label, select, textarea { min-width: 0; overflow-wrap: anywhere; }
 main, label, button, summary { word-break: keep-all; }
 code { word-break: break-word; }
-form[action="/grant"], form[action="/policy"] { background: var(--surface); padding: 1rem; border: 1px solid var(--line); border-radius: 0.5rem; }
-form[action="/grant"] button, form[action="/policy"] button, form[action="/initialize"] button { background: var(--teal); color: #fff; }
-form[action="/grant"] button:hover, form[action="/policy"] button:hover { background: var(--teal-dark); }
 fieldset[data-issue="true"] { border-left: 4px solid #b46421; }
 fieldset[data-issue="true"] > legend { color: #91440b; }
-@media (min-width: 50rem) {
-  form[action="/grant"] { display: grid; grid-template-columns: 14rem 1fr auto; gap: 1rem; align-items: end; }
-  form[action="/grant"] button { margin-bottom: 0.6rem; }
-}
 li form { margin: 0.5rem 0 0; }
 
 details {

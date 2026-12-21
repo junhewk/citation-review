@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { readFile, rename, symlink, writeFile } from 'node:fs/promises';
+import { readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
 import { Engine } from '../src/core/engine.js';
+import { pdfDoiMentions } from '../src/providers/doi.js';
 import { analyze } from '../src/verification/manuscript.js';
-import { folder, pdf, temporary } from './synthetic.js';
+import { directoryLink, folder, pdf, temporary } from './synthetic.js';
 
 const assets = new URL('.', import.meta.url);
 
@@ -23,7 +24,7 @@ test('T03 and T04: move, replacement, offline root and symlink boundaries', asyn
       join(outside, 'private.pdf'),
       pdf('Private synthetic study', ['Kim J', '2025', 'PMID 311'], 3, 'Outside grant.')
     );
-    await symlink(outside, join(root, 'escape'), 'dir').catch(() => {});
+    await directoryLink(outside, join(root, 'escape'));
     const engine = await Engine.open(assets, { home: join(temp, 'db'), create: true });
     try {
       const library = engine.index.register(await engine.localGrant('library', root));
@@ -124,6 +125,170 @@ test('T05: wrapped titles corroborate identifiers, while scans and inconsistent 
       assert.equal(engine.catalog.activeLinks(version.id)[0].method, 'human');
     } finally {
       await engine.close();
+    }
+  });
+});
+
+test('publisher RIS and wrapped self-citations match in either import order without guessing', async () => {
+  await temporary('med-ref-publisher-', async (temp) => {
+    const root = await folder(temp, 'pdf');
+    const records = join(temp, 'publisher.ris');
+    const first = 'An observational reporting checklist';
+    const second = 'An updated reporting checklist';
+    const a = '10.0000/journal.example.0040296';
+    const b = '10.0000/journal.example.1003583';
+    const ris = (title: string, year: string, fields: string[]) =>
+      ['TY  - JOUR', 'T1  - ' + title, 'A1  - Kim, J', 'Y1  - ' + year, ...fields, 'ER  - ', ''].join('\n');
+    await writeFile(
+      records,
+      ris(first, '2007', ['UR  - https://doi.org/' + a]) + ris(second, '2021', ['M3  - doi:' + b])
+    );
+    const bare = ['J Kim', 'Citation: Kim J (2007). Sample. 10.0000/journal.example.', '0040296'];
+    const footer = [
+      'J Kim',
+      '2020',
+      'https://doi.org/' + b,
+      'Citation: Kim J (2021). https://doi.org/10.0000/journal.',
+      'example.1003583',
+    ];
+    const papers: [string, string, string[]][] = [
+      ['bare', first, bare],
+      ['repeated', second, footer],
+      ['different', 'Different manuscript title', bare],
+      ['unlabelled', first, ['J Kim', '2007', 'A related paper ' + a]],
+      ['conflicting', second, [...footer, 'https://doi.org/' + a]],
+    ];
+    for (const [file, title, lines] of papers) {
+      await writeFile(join(root, file + '.pdf'), pdf(title, lines, 2, 'Results.'));
+    }
+    for (const order of ['before', 'after']) {
+      const engine = await Engine.open(assets, { home: join(temp, order), create: true });
+      try {
+        const grant = await engine.localGrant('references', records);
+        if (order === 'before') await engine.importReferences(grant);
+        const job = engine.index.register(await engine.localGrant('library', root));
+        assert.equal((await engine.jobs.wait(job.job_id)).state, 'complete');
+        if (order === 'after') await engine.importReferences(grant);
+        for (const [doi, filename] of [
+          [a, 'bare.pdf'],
+          [b, 'repeated.pdf'],
+        ]) {
+          const versions = engine.catalog.find({ type: 'doi', value: doi });
+          assert.equal(versions.length, 1);
+          const links = engine.catalog.activeLinks(versions[0].id);
+          assert.equal(links.length, 1);
+          assert.equal(engine.index.paths(links[0].hash)[0].name, filename);
+        }
+      } finally {
+        await engine.close();
+      }
+    }
+  });
+});
+
+test('every physical break inside a DOI preserves the full identifier as a candidate', () => {
+  for (const doi of [
+    '10.1016/j.jdent.2020.103456',
+    '10.1186/s12903-020-01234-5',
+    '10.1371/journal.pmed.0040296',
+  ]) {
+    for (let end = 1; end < doi.length; end++) {
+      for (const prefix of ['DOI: ', 'Citation: Kim (2020). ', 'https://doi.org/']) {
+        const text = prefix + doi.slice(0, end) + '\n' + doi.slice(end) + '\n03080 Seoul';
+        const mentions = pdfDoiMentions(text);
+        assert.equal(mentions.length, 1, text);
+        assert.ok(mentions[0].values.includes(doi), text);
+      }
+    }
+  }
+});
+
+test('a complete header DOI followed by prose can identify a PDF without imported records', async () => {
+  await temporary('med-ref-doi-only-', async (root) => {
+    const folderName = await folder(root, 'papers');
+    const engine = await Engine.open(assets, { home: join(root, 'db'), create: true });
+    try {
+      for (const extra of [false, true]) {
+        const doi = extra ? '10.1000/both' : '10.1000/single';
+        const lines = ['Kim J', '2020', ...(extra ? ['PMID 6700'] : []), 'DOI: ' + doi, 'Abstract follows.'];
+        await writeFile(
+          join(folderName, String(extra) + '.pdf'),
+          pdf('An original study ' + doi, lines, 2, 'Results.')
+        );
+      }
+      const registered = engine.index.register(await engine.localGrant('library', folderName));
+      assert.equal((await engine.jobs.wait(registered.job_id)).state, 'complete');
+      for (const value of ['10.1000/both', '10.1000/single']) {
+        const matches = engine.catalog.find({ type: 'doi', value });
+        assert.equal(matches.length, 1);
+        assert.equal(engine.catalog.activeLinks(matches[0].id).length, 1);
+      }
+    } finally {
+      await engine.close();
+    }
+  });
+});
+
+test('DOI line breaks resolve only against complete catalog identifiers in either import order', async () => {
+  await temporary('med-ref-doi-', async (base) => {
+    const root = await folder(base, 'papers');
+    const title = 'A synthetic observational study';
+    const a = '10.1016/j.jdent.2020.103456';
+    const b = '10.1186/s12903-020-01234-5';
+    const c = '10.1234/editorial.supplement-A';
+    const url = 'https://doi.org/';
+    const entries: [string, string[], string?][] = [
+      ['dent', [url + a, 'Citation: Kim (2020). 10.1016/j.', 'jdent.2020.103456'], a],
+      ['hyphen', [url + b, 'Citation: Kim (2020). 10.1186/s12903-020-', '01234-5'], b],
+      ['data', [url + a, 'Citation: Kim (2020). ' + a, 'Data are in Dryad 10.5061/dryad.abc12'], a],
+      ['address', [url + a + '.', '03080 Seoul'], a],
+      ['letters', ['Citation: Kim (2020). 10.1234/edi', 'torial.supp', 'lement-A'], c],
+      ['label', ['DOI: 10.1186/s12903-020-', '01234-5'], b],
+      ['brackets', ['[doi:' + a + ']'], a],
+      ['angle', ['<' + url + b + '>'], b],
+      ['comma', ['doi:' + a + ',PMID:1'], a],
+      ['unrelated', ['A related paper ' + a]],
+      ['conflict', [url + a, 'Citation: Kim (2020). ' + b]],
+      ['prefix', [url + a + '7']],
+      ['two-possible', [url + '10.9999/item', 'part']],
+    ];
+    for (const [file, lines] of entries)
+      await writeFile(join(root, file + '.pdf'), pdf(title, ['Kim J', '2020', ...lines], 2, 'Results.'));
+    for (const order of ['first', 'last']) {
+      const engine = await Engine.open(assets, { home: join(base, order), create: true });
+      try {
+        const register = () => {
+          for (const value of [a, b, c, '10.9999/item', '10.9999/itempart'])
+            engine.catalog.save(
+              {
+                bib: {
+                  title,
+                  kind: 'article',
+                  authors: ['Kim J'],
+                  year: '2020',
+                  identifiers: [{ type: 'doi', value }],
+                },
+                edition: 'published',
+                events: [],
+              },
+              'imported'
+            );
+        };
+        if (order === 'first') register();
+        const job = engine.index.register(await engine.localGrant('library', root));
+        assert.equal((await engine.jobs.wait(job.job_id)).state, 'complete');
+        if (order === 'last') register();
+        for (const value of [a, b, c, '10.9999/item', '10.9999/itempart']) {
+          const [version] = engine.catalog.find({ type: 'doi', value });
+          const actual = engine.catalog
+            .activeLinks(version.id)
+            .flatMap((link) => engine.index.paths(link.hash).map((item) => item.name));
+          const expected = entries.filter(([, , doi]) => doi === value).map(([name]) => name + '.pdf');
+          assert.deepEqual(actual.sort(), expected.sort(), order + ' ' + value);
+        }
+      } finally {
+        await engine.close();
+      }
     }
   });
 });

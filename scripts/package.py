@@ -23,7 +23,7 @@ PRACTICE = (
     "corrected.docx", "corrected.md", "expected.ris", "ISO 3950.md", "teacher.md", "jos-example.json",
     "mock-records.json",
 )
-DOCS = ("install-ko.md", "practice-ko.md", "validation/results.md", "validation/benchmark.json",
+DOCS = ("install-ko.md", "practice-ko.md", "validation/project-mcp.md", "validation/results.md", "validation/benchmark.json",
         "validation/tests.json", "validation/desktop-macos.md", "validation/desktop-macos.json",
         "components.md")
 
@@ -46,7 +46,7 @@ def check_text(label, text):
 
 def inspect_file(name, raw):
     check_text("Member name", name)
-    if name.endswith((".docx", ".hwpx")):
+    if name.endswith((".docx", ".hwpx", ".mcpb")):
         with zipfile.ZipFile(io.BytesIO(raw)) as package:
             for part in package.namelist():
                 inspect_file(name + "/" + part, package.read(part))
@@ -96,7 +96,7 @@ def copy_tree(source, target):
         copy_checked(path, target / path.relative_to(source))
 
 
-def archive(folder, output, required):
+def archive(folder, output, required, *, binary_hashes=None):
     with zipfile.ZipFile(output, "w") as bundle:
         for path in sorted(folder.rglob("*")):
             if not path.is_file():
@@ -112,7 +112,13 @@ def archive(folder, output, required):
         if missing:
             raise ValueError(f"Missing from {output.name}: {sorted(missing)}")
         for name in bundle.namelist():
-            inspect_file(name, bundle.read(name))
+            raw = bundle.read(name)
+            if binary_hashes and name in binary_hashes:
+                check_text("Member name", name)
+                if hashlib.sha256(raw).hexdigest() != binary_hashes[name]:
+                    raise ValueError(f"Unexpected binary in {name}")
+            else:
+                inspect_file(name, raw)
 
 
 def manifests():
@@ -147,7 +153,7 @@ def main():
         raise RuntimeError("Run npm run build before packaging")
     DIST.mkdir(exist_ok=True)
     prefix = "med-ref-" + version
-    runtime = ["server/index.mjs", "server/workers/pdf.mjs", "server/workers/hwpx.py",
+    runtime = ["server/index.mjs", "server/workers/pdf.mjs", "server/workers/hwpx.py", "server/workers/doc.py",
                "server/pdfjs/legacy/build/pdf.worker.mjs", "server/pdfjs/legacy/build/pdf.mjs",
                "server/licenses/saxes.txt", "docs/install-ko.md", "practice/student.docx",
                "practice/library/D.pdf", "practice/expected.ris"]

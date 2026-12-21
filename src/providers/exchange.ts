@@ -131,6 +131,8 @@ const RIS_HANDLED = new Set([
   'DA',
   'JO',
   'JF',
+  'JA',
+  'M3',
   'VL',
   'IS',
   'SP',
@@ -159,7 +161,6 @@ const RIS_KNOWN = new Set([
   'ET',
   'CH',
   'AN',
-  'M3',
   'SE',
   'LB',
   'DB',
@@ -285,6 +286,10 @@ function risRecord(
     const value = joined(tag);
     if (value) bib[field] = value;
   }
+  if (joined('JA')) {
+    if (joined('JF')) bib.journal = joined('JF');
+    bib.journalAbbreviation = joined('JA');
+  }
   const abstract = [joined('AB'), joined('N2')].filter(Boolean).join(' ');
   if (abstract) bib.abstract = abstract;
   const pages = joined('SP');
@@ -292,7 +297,28 @@ function risRecord(
   if (pages && end && /^\d{1,9}$/u.test(pages)) bib.pages = pages + '-' + end;
   else if (pages) bib.pages = pages;
   else if (end) note('end page ignored without a start page');
-  if (joined('DO') && !pushRef(bib.identifiers, reference('doi', joined('DO')))) note('doi ignored');
+  // Publishers also export DOI resolver URLs in UR and labelled DOIs in M3.
+  // Do not treat arbitrary article URLs or the usual M3 document type as identifiers.
+  const dois = new Set<string>();
+  const declared = new Set<string>();
+  for (const field of ['DO', 'M3', 'UR']) {
+    for (const value of fields.get(field) ?? []) {
+      if (field === 'UR' && !/^https?:\/\/(?:dx\.)?doi\.org\//iu.test(value)) continue;
+      if (field === 'M3' && !/^doi\s*:/iu.test(value)) {
+        note('tag M3 is not representable and was ignored');
+        continue;
+      }
+      const doi = reference('doi', value);
+      if (doi) {
+        dois.add(doi.value);
+        if (field === 'DO') declared.add(doi.value);
+      } else note('doi ignored');
+    }
+  }
+  if (dois.size > 1)
+    note(declared.size === 1 ? 'conflicting DOI fields, retained DO' : 'conflicting DOI fields ignored');
+  const selected = declared.size ? declared : dois;
+  if (selected.size === 1) pushRef(bib.identifiers, { type: 'doi', value: [...selected][0] });
   const notes = [joined('N1'), joined('NO')].filter(Boolean).join(' ');
   if (notes && scanIdentifiers(notes, bib.identifiers) === 0)
     note('note text is not representable and was skipped');

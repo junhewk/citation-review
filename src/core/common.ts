@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { safeParse, type ZodType } from 'zod';
 
-export const VERSION = '0.1.1';
+export const VERSION = '0.2.0';
 export const id = () => randomUUID();
 export const now = () => Date.now();
 export const sha = (bytes: Uint8Array | string) => createHash('sha256').update(bytes).digest('hex');

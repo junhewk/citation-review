@@ -1,0 +1,24 @@
+{
+  "journal": "Journal of Oral Science",
+  "issn": "1880-4926",
+  "manuscriptType": "article",
+  "citation": "brackets",
+  "separator": ",",
+  "compressRanges": false,
+  "order": "document",
+  "maxAuthors": 6,
+  "abbreviatedJournal": true,
+  "doiFinalPeriod": false,
+  "expandPageRange": false,
+  "nonEnglish": "inline",
+  "web": "inline",
+  "book": "inline",
+  "standard": "list",
+  "patent": "list",
+  "abstractOnly": "hold",
+  "ruleEvidence": [
+    {
+      "description": "강의용 예시. 본문 최초 출현 순서로 번호를 정하고 같은 논문에 같은 번호를 부여한다."
+    }
+  ]
+}

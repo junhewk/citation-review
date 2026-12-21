@@ -1,6 +1,7 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
 import type { PdfPage, PdfResult } from '../src/indexing/pdf-types.js';
+import { pdfDoiMentions } from '../src/providers/doi.js';
 
 type TextItem = { str: string; transform: number[]; width: number; hasEOL: boolean };
 type PdfDocument = {
@@ -68,10 +69,9 @@ async function extract(bytes: Uint8Array, assets: URL): Promise<PdfResult> {
     }
     const headerOf = (text: string) =>
       text.split(/(?:^|\n)\s*(?:references|bibliography|참고문헌)\s*(?:\n|$)/iu)[0];
-    // A journal's self-citation can appear below a long abstract, with a DOI split at the slash.
+    // Keep raw evidence and its offsets independent from identification.
     const firstPage = headerOf(pages[0]?.raw ?? '').slice(0, 12000);
     const header = firstPage.slice(0, 4200);
-    const citationBlock = firstPage.replace(/(10\.\d{4,9}\/)[ \t]*\n[ \t]*/gu, '$1');
     const identifiers = (value: string) =>
       [...value.matchAll(/^\s*(?:DOI|PMID|PMCID)\s*:?\s*(\S+)/gimu)].map((match) =>
         match[1].toLowerCase().replace(/[.,;]+$/u, '')
@@ -95,7 +95,7 @@ async function extract(bytes: Uint8Array, assets: URL): Promise<PdfResult> {
         author: string('Author'),
         year: header.match(/\b(?:19|20)\d{2}\b/u)?.[0] ?? '',
         header,
-        citationBlock,
+        doiMentions: pdfDoiMentions(firstPage),
         segmentStarts,
         imageOnly: pages.every((page) => page.layout === 'empty_or_image'),
       },

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ensure } from '../core/common.js';
 import { stableFile } from '../core/files.js';
-import { Engine } from '../core/engine.js';
+import { openProject } from '../core/project.js';
 
 export async function demo(assets: URL) {
   const practice = await realpath(join(process.cwd(), 'practice')).catch(() => null);
@@ -14,7 +14,7 @@ export async function demo(assets: URL) {
     'Run the demo from the med-ref repository with the synthetic practice files.'
   );
   const workspace = await realpath(await mkdtemp(join(tmpdir(), 'med-ref-practice-')));
-  for (const name of ['data', 'manuscripts', 'output', 'library', 'later', 'records'])
+  for (const name of ['.med-ref', 'manuscripts', 'output', 'library', 'later', 'records'])
     await mkdir(join(workspace, name), { mode: 0o700 });
   for (const name of ['student.docx', 'student.md', 'corrected.docx', 'corrected.md']) {
     const source = join(practice, name);
@@ -35,8 +35,7 @@ export async function demo(assets: URL) {
     await stableFile(source, 8 * 1024 * 1024, practice);
     await copyFile(source, join(workspace, 'records', name), constants.COPYFILE_EXCL);
   }
-  const home = join(workspace, 'data');
-  const engine = await Engine.open(assets, { home, create: true });
+  const engine = await openProject(assets, workspace);
   try {
     engine.store.set('offline_only', true);
     engine.localPolicy({ externalMetadata: false, publicFullText: false, modelEvidence: true });
@@ -60,7 +59,7 @@ export async function demo(assets: URL) {
     const review = await engine.jobs.wait(audit.job_id);
     ensure(review.state === 'complete', 'practice_audit_failed', 'Run job_status for the practice audit.');
     return {
-      MED_REF_HOME: home,
+      project_dir: workspace,
       library_id: engine.store.about().library_id,
       root_id: indexing.root_id,
       output_id: outputGrant,

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { copyFile, readFile, symlink, writeFile } from 'node:fs/promises';
+import { copyFile, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
 import { id, sha } from '../src/core/common.js';
@@ -12,7 +12,7 @@ import { Jobs } from '../src/storage/jobs.js';
 import { Documents } from '../src/documents/documents.js';
 import { editFingerprint, type DocumentScan, type EditPlan } from '../src/documents/types.js';
 import { archive, bytes, pack } from '../src/documents/xml.js';
-import { folder, pdf, temporary } from './synthetic.js';
+import { directoryLink, folder, pdf, temporary } from './synthetic.js';
 
 const assets = new URL('.', import.meta.url);
 
@@ -53,7 +53,7 @@ test('section 2: two SQLite connections see the same worker-backed index and res
         'The sample had 123 participants.'
       )
     );
-    await symlink('.', join(root, 'loop')).catch(() => {});
+    await directoryLink(root, join(root, 'loop'));
     const left = await Store.open(home, true);
     const right = await Store.open(home);
     const extractor = new Extractor(assets);

@@ -257,11 +257,19 @@ export class Audits {
         'Start the audit on the current manuscript revision.'
       );
       this.style(styleId);
+      const summary = json({
+        external: !!input.external,
+        publicFullText: !!input.publicFullText,
+        roots: this.index.roots().map(({ id, recursive }) => [id, recursive]),
+        catalog: this.store.one<{ value: string }>("SELECT value FROM settings WHERE key='catalog_revision'")
+          ?.value,
+      });
       if (project.current_audit) {
         const current = this.audit(project.current_audit);
         if (
           current.revision_id === revisionId &&
           current.style_id === styleId &&
+          current.summary === summary &&
           ['queued', 'running', 'paused'].includes(current.state)
         )
           return current.id;
@@ -277,7 +285,7 @@ export class Audits {
         this.lastReview(project),
         now(),
         now(),
-        json({ external: !!input.external, publicFullText: !!input.publicFullText })
+        summary
       );
       this.store.run(
         'UPDATE projects SET current_audit=?,current_style=? WHERE id=?',

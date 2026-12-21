@@ -1,41 +1,41 @@
 import { constants, type BigIntStats } from 'node:fs';
 import { access, lstat, mkdir, open, realpath } from 'node:fs/promises';
-import { homedir, platform } from 'node:os';
-import { dirname, isAbsolute, join, normalize, relative, resolve, sep } from 'node:path';
+import { dirname, isAbsolute, join, parse, resolve, sep } from 'node:path';
 import { ensure, envPath, Fault, sha } from './common.js';
 
-export function defaultHome() {
-  const override = envPath('MED_REF_HOME');
-  if (override) {
-    ensure(isAbsolute(override), 'invalid_data_home', 'Set MED_REF_HOME to an absolute local directory.');
-    return normalize(override);
-  }
-  if (platform() === 'darwin') return join(homedir(), 'Library', 'Application Support', 'med-ref');
-  if (platform() === 'win32')
-    return join(process.env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local'), 'med-ref');
-  const xdg = process.env.XDG_DATA_HOME;
-  return join(xdg && isAbsolute(xdg) ? xdg : join(homedir(), '.local', 'share'), 'med-ref');
-}
 export function inside(root: string, path: string) {
-  const tail = relative(root, path);
-  return tail !== '..' && !tail.startsWith('..' + sep) && !isAbsolute(tail);
+  // Canonical names preserve case distinctions on case-sensitive volumes.
+  const parent = resolve(root);
+  const target = resolve(path);
+  return target === parent || target.startsWith(parent.endsWith(sep) ? parent : parent + sep);
 }
 export async function canonical(path: string, kind: 'file' | 'directory') {
-  ensure(isAbsolute(path), 'absolute_path_required', 'Choose an absolute local path in the setup window.');
+  ensure(isAbsolute(path), 'absolute_path_required', 'Specify an absolute project folder.');
   const result = await realpath(path).catch(() => null);
-  ensure(result, 'path_unavailable', 'Reconnect the drive or reselect the file or folder in setup.');
+  ensure(result, 'path_unavailable', 'Check the project path and reconnect the drive.');
   const info = await lstat(result);
   ensure(
     kind === 'file' ? info.isFile() : info.isDirectory(),
     'invalid_path_type',
-    'Select the required type in setup.'
+    'Check whether this path should be a file or folder.'
   );
   return result;
 }
-export async function exactPath(path: string, kind: 'file' | 'directory') {
-  const found = await canonical(path, kind);
-  ensure(relative(found, path) === '', 'path_changed', 'Reselect the moved file or folder in local setup.');
-  return found;
+export async function exactPath(path: string, kind: 'file' | 'directory', code = 'path_changed') {
+  ensure(isAbsolute(path), 'absolute_path_required', 'Specify an absolute project folder.');
+  const { root } = parse(path);
+  const parts = path.slice(root.length).split(sep === '\\' ? /[\\/]/u : '/');
+  const recovery = 'Use a project path without symbolic links or parent traversal.';
+  ensure(!parts.includes('..'), code, recovery);
+  let current = root;
+  for (const part of parts) {
+    if (!part || part === '.') continue;
+    current = join(current, part);
+    const info = await lstat(current).catch(() => null);
+    ensure(info, 'path_unavailable', 'Check the project path and reconnect the drive.');
+    ensure(!info.isSymbolicLink(), code, recovery);
+  }
+  return canonical(path, kind);
 }
 export async function privateDir(path: string) {
   await mkdir(path, { recursive: true, mode: 0o700 });
@@ -45,7 +45,7 @@ export function stamp(info: BigIntStats) {
   return [info.dev, info.ino, info.size, info.mtimeNs, info.ctimeNs].join(':');
 }
 export async function stableFile(path: string, max: number, root = dirname(path)) {
-  ensure(inside(root, path) && path !== root, 'outside_grant', 'Select the file in local setup.');
+  ensure(inside(root, path) && path !== root, 'outside_grant', 'Use a file inside the project.');
   await exactPath(path, 'file');
   const handle = await open(
     path,
