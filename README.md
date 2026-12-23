@@ -37,16 +37,16 @@ Windows에서는 GitHub에서 플러그인을 가져올 때 쓸 [Git for Windows
 1. **Plugins → Add → Add a marketplace**를 선택합니다.
 2. 저장소 주소에 `https://github.com/junhewk/citation-review`를 입력하고 등록합니다.
 3. 추가한 **Citation Review** 마켓플레이스에서 출처와 버전 **0.3.1**을 확인하고 **Citation Review**를 설치합니다.
-4. 새 대화를 시작합니다. Citation Review가 준비되었다는 알림이 나오면 ChatGPT를 완전히 종료했다가 다시 엽니다.
-5. 새 Work 채팅에 아래 문장을 입력하세요. 버전이 `0.3.1`이면 연결된 상태입니다.
+4. 새 대화에 아래 문장을 입력하세요. 버전이 `0.3.1`이면 연결된 상태이니 바로 쓰면 됩니다.
+5. Citation Review가 준비되었다는 알림이 나오면 ChatGPT를 완전히 종료했다가 다시 엽니다. 알림이 없어도 4번에서 연결되었다면 할 일이 없습니다.
 
 > @citation-review 상태를 점검하고 버전을 알려 줘. 도구가 없으면 여기서 멈춰 줘.
 
 검토를 요청할 때는 원고와 PDF가 들어 있는 폴더의 절대 경로를 함께 알려 주세요.
 
-알림은 이 컴퓨터에 백그라운드 서비스를 설치했다는 뜻입니다. Work 채팅은 이 서비스를 통해 Citation Review에 연결됩니다. 끄거나 다시 켤 때는 대화에서 "citation-review 백그라운드 서비스를 꺼 줘"처럼 말하면 됩니다. [서비스가 설치하는 것](docs/install-ko.md#일반-채팅work에서-사용하기)
+알림은 이 컴퓨터에 백그라운드 서비스를 설치했다는 뜻입니다. 플러그인에 직접 연결하지 못하는 채팅은 이 서비스를 통해 연결됩니다. 끄거나 다시 켤 때는 대화에서 "citation-review 백그라운드 서비스를 꺼 줘"처럼 말하면 됩니다. [서비스가 설치하는 것](docs/install-ko.md#일반-채팅work에서-사용하기)
 
-알림이 나오지 않거나 도구가 보이지 않으면 [로컬 작업에서 연결을 확인](docs/install-ko.md#로컬-작업에서-연결-확인하기)하고 [플러그인과 Node.js를 점검](docs/install-ko.md#앱에서-node를-찾지-못할-때)하세요.
+도구가 보이지 않으면 [로컬 작업에서 연결을 확인](docs/install-ko.md#로컬-작업에서-연결-확인하기)하고 [플러그인과 Node.js를 점검](docs/install-ko.md#앱에서-node를-찾지-못할-때)하세요.
 
 GitHub에서 서버와 스킬을 함께 설치하므로 ZIP 다운로드나 별도 빌드가 필요 없습니다. macOS에도 [Node.js](https://nodejs.org/en/download)가 있어야 합니다. 22.23.4보다 낮은 버전으로 시작하면 이 컴퓨터의 다른 Node.js나 ChatGPT에 들어 있는 Node.js를 스스로 찾아 씁니다.
 
