@@ -1,9 +1,12 @@
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
-import { ensure, failure, json } from './core/common.js';
+import { fileURLToPath } from 'node:url';
+import { ensure, failure, json, VERSION } from './core/common.js';
 import { openProject, projectFolder } from './core/project.js';
+import { dataFolder, PRODUCT } from './core/product.js';
 import { demo } from './local/demo.js';
-import { serveStdio } from './adapters/mcp.js';
+import { projectServer, serveStdio } from './adapters/mcp.js';
+import { serve } from './service/serve.js';
+import { connectCodex, disconnectCodex, discoveryHooks, runDisconnect, runSetup } from './service/setup.js';
 
 const assets = new URL('.', import.meta.url);
 const [major, minor, patch] = process.versions.node.split('.').map(Number);
@@ -14,20 +17,45 @@ async function main() {
     'node_version_unsupported',
     'Use Node.js 22.23.4 or a newer supported runtime.'
   );
-  const [command = 'stdio', directory, ...options] = process.argv.slice(2);
-  if (command === 'stdio' && !directory) return serveStdio(assets);
-  if (command === 'demo' && !directory) {
+  const [command = 'stdio', ...rest] = process.argv.slice(2);
+  // Only the ChatGPT plugin entries set this. Claude and local Codex installs stay as they are.
+  const plugin = process.env.CITATION_REVIEW_DESKTOP_PLUGIN === '1';
+  if (command === 'stdio' && !rest.length)
+    return serveStdio(projectServer(assets), plugin ? discoveryHooks('offer') : undefined);
+  if (command === 'service-update' && !rest.length) {
+    // A second plugin entry without tools. Once "citation-review" points at the service,
+    // Codex no longer starts the plugin's first entry, so updates need another name.
+    const empty = { name: PRODUCT + '-update', version: VERSION, tools: [], call: async () => null };
+    return serveStdio(empty, plugin ? discoveryHooks('update') : undefined);
+  }
+  if (command === 'serve') return serve(assets, rest);
+  if (command === 'service-setup' && rest.length === 2 && (rest[0] === 'offer' || rest[0] === 'update')) {
+    await runSetup(rest[0], Number(rest[1]), fileURLToPath(assets));
+    return;
+  }
+  if (command === 'service-setup' && rest.length === 2 && rest[0] === 'off') {
+    await runDisconnect();
+    return;
+  }
+  if ((command === 'connect' || command === 'remove') && rest.length === 1 && rest[0] === 'codex') {
+    const result =
+      command === 'connect' ? await connectCodex(fileURLToPath(assets)) : await disconnectCodex();
+    process.stdout.write(json({ ...result, next: 'Quit ChatGPT completely and open it again.' }) + '\n');
+    return;
+  }
+  if (command === 'demo' && !rest.length) {
     process.stdout.write(JSON.stringify(await demo(assets), null, 2) + '\n');
     return;
   }
+  const [directory, ...options] = rest;
   ensure(
     directory && ['init', 'doctor', 'backup', 'policy'].includes(command),
     'invalid_command',
-    'Use stdio, demo, or init|doctor|backup|policy followed by an absolute project folder.'
+    'Use stdio, serve, connect codex, remove codex, demo, or init|doctor|backup|policy and a project folder.'
   );
   const root = await projectFolder(directory);
   ensure(
-    command === 'init' || existsSync(join(root, '.med-ref')),
+    command === 'init' || existsSync(dataFolder(root)),
     'project_required',
     'Run init with the absolute project folder first.'
   );
@@ -36,18 +64,11 @@ async function main() {
     let result;
     if (command === 'policy') {
       ensure(
-        options.length &&
-          options.every((option) => ['off', 'metadata', 'pdf', 'evidence'].includes(option)) &&
-          (!options.includes('off') || options.length === 1),
+        options.length === 1 && ['off', 'metadata'].includes(options[0]!),
         'invalid_policy',
-        'Specify off or the full list of permissions to enable from metadata, pdf and evidence.'
+        'Specify off or metadata: whether DOI and PMID in the manuscript are looked up.'
       );
-      engine.localPolicy({
-        externalMetadata: options.includes('metadata'),
-        publicFullText: options.includes('pdf'),
-        modelEvidence: options.includes('evidence'),
-      });
-      result = engine.policy();
+      result = engine.setLookups(options[0] === 'metadata');
     } else if (command === 'doctor') result = await engine.doctor();
     else if (command === 'backup') result = { backup: await engine.store.snapshot() };
     else result = engine.store.about();

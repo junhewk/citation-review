@@ -1,5 +1,7 @@
 # 배포 구성과 출처
 
+제품 이름은 0.3.0부터 Citation Review(인용 검토)다. 아래 문단의 med-ref는 당시 이름이다.
+
 med-ref 0.1.2는 별도 저장소의 로컬 개발판이다. 플러그인의 스킬과 설치 안내를 갱신했으며 두 앱의 설치본에 기존 서버 0.1.1을 그대로 포함한다. 프로젝트 자체의 배포 라이선스는 아직 정하지 않았다. 이 저장소에서 설치본을 로컬로 빌드할 수 있다. [med-lit 0.5.4](https://github.com/junhewk/med-lit-mcp/tree/v0.5.4)의 구조와 [데스크톱 실행 기록](https://github.com/junhewk/med-lit-mcp/blob/main/docs/validation/typescript-port-20261203.md)을 참고했다. med-lit 소스와 실행 파일은 포함하지 않는다.
 
 ## 설치본에 들어 있는 구성 요소
@@ -11,8 +13,11 @@ med-ref 0.1.2는 별도 저장소의 로컬 개발판이다. 플러그인의 스
 | ZIP 처리 | [fflate 0.8.3](https://www.npmjs.com/package/fflate/v/0.8.3) | MIT, `server/licenses/fflate.txt` |
 | XML 처리 | [saxes 6.0.0](https://github.com/lddubeau/saxes/blob/v6.0.0/LICENSE), [xmlchars 2.2.0](https://www.npmjs.com/package/xmlchars/v/2.2.0) | ISC와 MIT, `server/licenses/saxes.txt` 및 `xmlchars.txt` |
 | 입력 검증 | [Zod 4.6.7](https://www.npmjs.com/package/zod/v/4.6.7) | MIT, `server/licenses/zod.txt` |
+| Codex 설정 읽기 | [smol-toml 1.9.1](https://www.npmjs.com/package/smol-toml/v/1.9.1) | BSD-3-Clause, `server/licenses/smol-toml.txt` |
 
-PDF.js의 선택적 네이티브 캔버스 모듈은 포함하지 않는다. 이 버전의 표준 글꼴, CMap, 이미지 디코더와 작업자 파일을 서버와 함께 배치한다. PDF 페이지의 텍스트를 가져오며 자체 OCR은 제공하지 않는다. 원문을 이미지로 확인하려면 PDF 뷰어가 필요하다. 실습 문서에서 지정한 시스템 글꼴 자체는 재배포하지 않는다.
+HTTP 전송과 백그라운드 서비스 설치 방식은 [evidence-review](https://github.com/junhewk/med-lit-mcp)의 구현을 참고해 더 작게 다시 작성했다. 두 서비스는 포트, 설정 폴더, 서비스 이름과 접속 토큰을 공유하지 않는다.
+
+PDF.js의 선택적 네이티브 캔버스 모듈은 포함하지 않는다. 이 버전의 표준 글꼴, CMap, 이미지 디코더와 작업자 파일을 서버와 함께 배치한다. PDF 페이지의 텍스트를 가져오며 자체 OCR은 제공하지 않는다. 이미지로만 된 쪽은 모델이 PDF를 직접 읽을 수 있고, 그 인용문은 글자 대조를 거치지 않았다고 기록한다. 실습 문서에서 지정한 시스템 글꼴 자체는 재배포하지 않는다.
 
 ## 사용자가 선택하는 외부 실행 환경
 

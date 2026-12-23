@@ -1,6 +1,8 @@
-import { mkdtemp, mkdir, realpath, rm, symlink } from 'node:fs/promises';
+import { mkdtemp, mkdir, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import type { ChildProcess } from 'node:child_process';
 
 export async function temporary(prefix: string, work: (folder: string) => Promise<void>) {
   const folder = await realpath(await mkdtemp(join(tmpdir(), prefix)));
@@ -9,6 +11,34 @@ export async function temporary(prefix: string, work: (folder: string) => Promis
   } finally {
     await rm(folder, { recursive: true, force: true });
   }
+}
+
+/** Arguments that make a server process fail every network request. */
+export async function offline(folder: string) {
+  const path = join(folder, 'offline.mjs');
+  await writeFile(path, "globalThis.fetch = async (url) => { throw new Error('network disabled in tests: ' + url); };\n");
+  return ['--import', pathToFileURL(path).href];
+}
+
+/** The port a `serve --port 0` child says it listens on, so test runs never share one. */
+export function listening(child: ChildProcess) {
+  return new Promise<number>((resolve, reject) => {
+    let text = '';
+    const fail = (why: string) => reject(new Error('serve ' + why + '\n' + text));
+    const timer = setTimeout(fail, 30_000, 'did not start');
+    child.stderr!.setEncoding('utf8').on('data', (chunk) => {
+      text += chunk;
+      const port = /listening on 127\.0\.0\.1:(\d+)\n/u.exec(text)?.[1];
+      if (port) {
+        clearTimeout(timer);
+        resolve(Number(port));
+      }
+    });
+    child.once('exit', () => {
+      clearTimeout(timer);
+      fail('stopped early');
+    });
+  });
 }
 
 export async function folder(root: string, name: string) {

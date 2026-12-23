@@ -53,7 +53,7 @@ export function validatePlan(scan: DocumentScan, plan: EditPlan) {
     ensure(
       !paragraph.protected.some((range) => intersects(range, item)),
       'protected_document_range',
-      'Edit the protected location in the source editor and rescan.'
+      'A citation sits in a protected part of the document, so no rewritten copy was made.'
     );
     edges.set(item.paragraph, item.end);
   }

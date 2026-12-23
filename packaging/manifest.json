@@ -1,11 +1,11 @@
 {
   "manifest_version": "0.4",
-  "name": "med-ref",
-  "display_name": "med-ref",
-  "version": "0.2.0",
-  "description": "프로젝트 폴더의 PDF와 원고 인용을 대조합니다. open_project에 이 컴퓨터의 프로젝트 절대 경로를 지정하세요.",
+  "name": "citation-review",
+  "display_name": "Citation Review",
+  "version": "0.3.0",
+  "description": "서지를 따로 관리하지 말고 원고에 바로 doi만 적어두시면 됩니다. 나머지 작업은 AI에게 맡기세요. 본문의 [DOI ...], [PMID ...] 표시를 프로젝트 폴더의 PDF와 대조합니다.",
   "author": {
-    "name": "med-ref"
+    "name": "citation-review"
   },
   "keywords": [
     "references",
@@ -22,9 +22,9 @@
         "${__dirname}/server/index.mjs"
       ],
       "env": {
-        "MED_REF_PYTHON": "${user_config.python}",
-        "MED_REF_PUBMED_KEY": "${user_config.pubmed_key}",
-        "MED_REF_OPENALEX_KEY": "${user_config.openalex_key}"
+        "CITATION_REVIEW_PYTHON": "${user_config.python}",
+        "CITATION_REVIEW_PUBMED_KEY": "${user_config.pubmed_key}",
+        "CITATION_REVIEW_OPENALEX_KEY": "${user_config.openalex_key}"
       }
     }
   },
@@ -38,14 +38,14 @@
     "pubmed_key": {
       "type": "string",
       "title": "PubMed API 키",
-      "description": "PubMed에서 발급받은 개인 키가 있는 경우에만 입력하세요. 외부 조회에는 별도 동의가 필요합니다.",
+      "description": "PubMed에서 발급받은 개인 키가 있는 경우에만 입력하세요. 없어도 DOI와 PMID를 조회합니다.",
       "required": false,
       "sensitive": true
     },
     "openalex_key": {
       "type": "string",
       "title": "OpenAlex API 키",
-      "description": "OpenAlex에서 발급받은 개인 키가 있는 경우에만 입력하세요. 외부 조회에는 별도 동의가 필요합니다.",
+      "description": "OpenAlex에서 발급받은 개인 키가 있는 경우에만 입력하세요. 문헌 검색을 요청하면 OpenAlex도 함께 찾습니다.",
       "required": false,
       "sensitive": true
     }

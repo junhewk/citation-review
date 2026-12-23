@@ -7,6 +7,7 @@ import { id, sha } from '../src/core/common.js';
 import { Catalog } from '../src/providers/catalog.js';
 import { Extractor } from '../src/indexing/extractor.js';
 import { Indexer } from '../src/indexing/indexer.js';
+import { setting } from '../src/core/product.js';
 import { Store } from '../src/storage/store.js';
 import { Jobs } from '../src/storage/jobs.js';
 import { Documents } from '../src/documents/documents.js';
@@ -40,7 +41,7 @@ function makePlan(scan: DocumentScan, index = 0): EditPlan {
 }
 
 test('section 2: two SQLite connections see the same worker-backed index and restart state', async () => {
-  await temporary('med-ref-foundation-', async (base) => {
+  await temporary('citation-review-foundation-', async (base) => {
     const root = await folder(base, '합성 자료 (폴더)');
     const home = await folder(base, 'database');
     const target = join(root, 'report.pdf');
@@ -99,7 +100,7 @@ test('section 2: two SQLite connections see the same worker-backed index and res
 });
 
 test('section 6: split Word runs, fields, media, table and footnote survive a verified copy', async () => {
-  await temporary('med-ref-word-', async (base) => {
+  await temporary('citation-review-word-', async (base) => {
     const w = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
     const source = pack({
       '[Content_Types].xml': bytes('<Types/>'),
@@ -145,7 +146,7 @@ test('section 6: split Word runs, fields, media, table and footnote survive a ve
 });
 
 test('section 6: Markdown keeps literal syntax, original bytes and an isolated reference area', async () => {
-  await temporary('med-ref-markdown-', async (base) => {
+  await temporary('citation-review-markdown-', async (base) => {
     const path = join(base, 'source.md');
     const source =
       'Claim [PMID 123].\r\n\r\n[independent](https://example.test)\r\n\r\n' +
@@ -166,11 +167,11 @@ test('section 6: Markdown keeps literal syntax, original bytes and an isolated r
 
 test(
   'section 6: pinned HWPX patch reopens and preserves the package',
-  { skip: !process.env.MED_REF_PYTHON },
+  { skip: !setting('PYTHON') },
   async () => {
-    await temporary('med-ref-hwpx-', async (base) => {
+    await temporary('citation-review-hwpx-', async (base) => {
       const path = join(base, '원본 (합성).hwpx');
-      execFileSync(process.env.MED_REF_PYTHON!, [
+      execFileSync(setting('PYTHON')!, [
         '-I',
         '-c',
         'from hwpx import HwpxDocument\nimport sys\nd=HwpxDocument.new()\nnext(d.text.iter_paragraphs()).paragraph.text="문장 [PMID 123]"\nd.save(sys.argv[1])',

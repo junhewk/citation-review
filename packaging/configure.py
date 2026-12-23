@@ -17,7 +17,7 @@ def absolute_path(raw):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="med-ref 로컬 설치 경로 지정")
+    parser = argparse.ArgumentParser(description="Citation Review 로컬 설치 경로 지정")
     parser.add_argument("--node", type=absolute_path, help="Node 실행 파일")
     parser.add_argument("--python", type=absolute_path, help="DOC, HWP 및 HWPX용 Python 실행 파일")
     args = parser.parse_args()
@@ -25,18 +25,18 @@ def main():
         parser.print_help()
         return
     root = Path(__file__).resolve().parent
-    plugin = root / "plugins/med-ref"
-    configs = [plugin / "mcp.json", plugin / ".codex-plugin/mcp.json"]
+    plugin = root / "plugins/citation-review"
+    configs = [plugin / ".codex-plugin/mcp.json"]
     updates = []
     for config in configs:
         if config.is_symlink() or not config.resolve().is_relative_to(root):
             raise SystemExit("설치 폴더 안의 원본 구성 파일이 필요합니다.")
         data = json.loads(config.read_text(encoding="utf-8"))
-        launch = data["mcpServers"]["med-ref"]
-        if args.node:
-            launch["command"] = args.node
-        if args.python:
-            launch.setdefault("env", {})["MED_REF_PYTHON"] = args.python
+        for launch in data["mcpServers"].values():
+            if args.node:
+                launch["command"] = args.node
+            if args.python:
+                launch.setdefault("env", {})["CITATION_REVIEW_PYTHON"] = args.python
         updates.append((config, json.dumps(data, indent=2, ensure_ascii=False) + "\n"))
     for config, contents in updates:
         with NamedTemporaryFile("w", dir=config.parent, delete=False, encoding="utf-8") as temp:

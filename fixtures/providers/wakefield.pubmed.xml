@@ -1,0 +1,73 @@
+<PubmedArticleSet>
+ <PubmedArticle>
+  <MedlineCitation Status="MEDLINE" Owner="NLM" IndexingMethod="Manual">
+   <PMID Version="1">9500320</PMID>
+   <Article PubModel="Print">
+    <Journal>
+     <ISSN IssnType="Print">0140-6736</ISSN>
+     <JournalIssue CitedMedium="Print">
+      <Volume>351</Volume>
+      <Issue>9103</Issue>
+      <PubDate>
+       <Year>1998</Year>
+       <Month>Feb</Month>
+       <Day>28</Day>
+      </PubDate>
+     </JournalIssue>
+     <Title>Lancet (London, England)</Title>
+     <ISOAbbreviation>Lancet</ISOAbbreviation>
+    </Journal>
+    <ArticleTitle>Ileal-lymphoid-nodular hyperplasia, non-specific colitis, and pervasive developmental disorder in children.</ArticleTitle>
+    <Pagination>
+     <StartPage>637</StartPage>
+     <EndPage>641</EndPage>
+     <MedlinePgn>637-41</MedlinePgn>
+    </Pagination>
+    <AuthorList CompleteYN="Y">
+     <Author ValidYN="Y">
+      <LastName>Wakefield</LastName>
+      <ForeName>A J</ForeName>
+      <Initials>AJ</Initials>
+     </Author>
+     <Author ValidYN="Y">
+      <LastName>Murch</LastName>
+      <ForeName>S H</ForeName>
+      <Initials>SH</Initials>
+     </Author>
+     <Author ValidYN="Y">
+      <LastName>Anthony</LastName>
+      <ForeName>A</ForeName>
+      <Initials>A</Initials>
+     </Author>
+    </AuthorList>
+    <Language>eng</Language>
+    <PublicationTypeList>
+     <PublicationType UI="D016428">Journal Article</PublicationType>
+     <PublicationType UI="D013485">Research Support, Non-U.S. Gov't</PublicationType>
+     <PublicationType UI="D016441">Retracted Publication</PublicationType>
+    </PublicationTypeList>
+   </Article>
+   <CommentsCorrectionsList>
+    <CommentsCorrections RefType="RetractionIn">
+     <RefSource>Lancet. 2004 Mar 6;363(9411):750. doi: 10.1016/S0140-6736(04)15715-2.</RefSource>
+     <PMID Version="1">15016483</PMID>
+    </CommentsCorrections>
+    <CommentsCorrections RefType="RetractionIn">
+     <RefSource>Lancet. 2010 Feb 6;375(9713):445. doi: 10.1016/S0140-6736(10)60175-4.</RefSource>
+     <PMID Version="1">20137807</PMID>
+    </CommentsCorrections>
+    <CommentsCorrections RefType="ExpressionOfConcernIn">
+     <RefSource>Eur J Gastroenterol Hepatol. 2011 Nov;23(11):1082. doi: 10.1097/MEG.0b013e328349d184.</RefSource>
+     <PMID Version="1">21971344</PMID>
+    </CommentsCorrections>
+   </CommentsCorrectionsList>
+  </MedlineCitation>
+  <PubmedData>
+   <ArticleIdList>
+    <ArticleId IdType="pubmed">9500320</ArticleId>
+    <ArticleId IdType="doi">10.1016/s0140-6736(97)11096-0</ArticleId>
+    <ArticleId IdType="pii">S0140673697110960</ArticleId>
+   </ArticleIdList>
+  </PubmedData>
+ </PubmedArticle>
+</PubmedArticleSet>

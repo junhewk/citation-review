@@ -37,6 +37,10 @@ export class Jobs {
     this.handlers.set(kind, handler);
   }
 
+  get busy() {
+    return this.running.size > 0;
+  }
+
   enqueue(kind: JobKind, target: string, payload: unknown) {
     return this.store.tx(() => {
       const existing = this.store.one<Job>(

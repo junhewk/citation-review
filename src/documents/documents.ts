@@ -4,6 +4,7 @@ import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ensure, failure, Fault, id, sha } from '../core/common.js';
 import { optionalExecutable, privateDir, stableFile } from '../core/files.js';
+import { setting } from '../core/product.js';
 import { applyDocx, scanDocx } from './docx.js';
 import { applyMarkdown, scanMarkdown } from './markdown.js';
 import { type DocumentScan, type EditPlan, type Format, type Paragraph, validatePlan } from './types.js';
@@ -11,7 +12,7 @@ import { archive, utf8 } from './xml.js';
 
 export const MANUSCRIPT_MAX = 64 * 1024 * 1024;
 const SEPARATORS =
-  /[\u00b7\u0387\u2022\u2024\u2027\u2219\u22c5\u25cf\u30fb\u318d\uff65]|&#(?:0*(?:183|903|8226|8228|8231|8729|8901|9679|12539|12685|65381)|x0*(?:b7|387|2022|2024|2027|2219|22c5|25cf|30fb|318d|ff65));/iu;
+  /[\u00b7\u0387\u2022\u2024\u2027\u2219\u22c5\u25cf\u30fb\u318d\uff65]|&#(?:0*(?:183|903|8226|8228|8231|8729|8901|9679|12539|12685|65381)|x0*(?:b7|387|2022|2024|2027|2219|22c5|25cf|30fb|318d|ff65));/giu;
 const textPart = /\.(?:xml|rels|hpf|rdf|txt|svg|html|htm|json|md|vml|xsl|css|csv)$/iu;
 
 function childEnv(): NodeJS.ProcessEnv {
@@ -51,7 +52,7 @@ function run(path: string, args: string[], cwd: string, input?: object) {
           ? reject(
               new Fault(
                 'worker_execution_failed',
-                'Check the local document worker and retry with a fresh copy.'
+                'The document helper failed; nothing was written.'
               )
             )
           : resolve(stdout)
@@ -74,11 +75,13 @@ type WorkerReply = {
 export class Documents {
   constructor(
     private readonly home: string,
-    private readonly assets: URL
+    private readonly assets: URL,
+    /** Makes or finds a folder inside the data folder. */
+    private readonly folder: (name: string) => Promise<string> = (name) => privateDir(join(home, name))
   ) {}
 
   private async temporary<T>(work: (folder: string) => Promise<T>) {
-    const base = await privateDir(join(this.home, 'work'));
+    const base = await this.folder('work');
     const folder = await mkdtemp(join(base, 'document-'));
     try {
       return await work(folder);
@@ -88,11 +91,11 @@ export class Documents {
   }
 
   private async python(folder: string, payload: object, worker: 'hwpx' | 'doc' = 'hwpx') {
-    const path = await optionalExecutable('MED_REF_PYTHON');
+    const path = await optionalExecutable(setting('PYTHON'));
     const doc = worker === 'doc';
     const setup = doc
-      ? 'Set MED_REF_PYTHON to a dedicated Python with msdoc2docx 0.36.7 installed, or save a DOCX in Word.'
-      : 'Set MED_REF_PYTHON to a dedicated Python with python-hwpx 7.3.1 installed.';
+      ? 'Binary DOC needs a converter that is not set up here (CITATION_REVIEW_PYTHON with msdoc2docx 0.36.7); DOCX, HWPX and Markdown work without it.'
+      : 'Set CITATION_REVIEW_PYTHON to a dedicated Python with python-hwpx 7.3.1 installed.';
     ensure(path, doc ? 'doc_converter_unconfigured' : 'python_worker_unconfigured', setup);
     const script = new URL('workers/' + worker + '.py', this.assets);
     const output = await run(path, ['-I', fileURLToPath(script)], folder, payload);
@@ -106,14 +109,14 @@ export class Documents {
     if (response.error === 'doc_fields_not_preserved')
       throw new Fault(
         response.error,
-        'Word fields would be lost. Save a DOCX copy in Word with fields intact.'
+        'Converting this DOC would lose its Word fields, so it was not converted.'
       );
     ensure(
       !response.error,
       response.error ?? (doc ? 'doc_conversion_failed' : 'hwpx_worker_failed'),
       doc
-        ? 'Conversion could not be verified. Open the original in Word and save a DOCX copy.'
-        : 'Check the document in Hancom and retry with an editable HWPX copy.'
+        ? 'This DOC could not be converted faithfully, so it was not used.'
+        : 'This Hangul document could not be processed, so nothing was written.'
     );
     return response;
   }
@@ -142,7 +145,7 @@ export class Documents {
     ensure(
       output && response.version,
       'doc_conversion_failed',
-      'Open the original in Word and save a DOCX copy.'
+      'This DOC could not be converted faithfully, so it was not used.'
     );
     return { data: output.bytes, version: response.version, warnings: response.warnings ?? [] };
   }
@@ -164,14 +167,14 @@ export class Documents {
       ensure(
         source.bytes.subarray(0, 8).equals(Buffer.from('d0cf11e0a1b11ae1', 'hex')),
         'invalid_doc_input',
-        'Choose a binary Word DOC file or a DOCX saved in Word.'
+        'This file is not a binary Word DOC, whatever its name says.'
       );
       const result = await this.temporary((folder) => this.convertDoc(data, folder));
       data = result.data;
       conversion = {
         tool: 'msdoc2docx',
         version: result.version,
-        warnings: ['doc_conversion_visual_comparison_required', ...result.warnings],
+        warnings: ['doc_conversion_layout_unchecked', ...result.warnings],
       };
       paragraphs = scanDocx(data);
     } else if (outputFormat === 'hwpx') {
@@ -206,7 +209,7 @@ export class Documents {
     }
     const baselineHash = sha(data);
     if (conversion) {
-      const base = await privateDir(join(this.home, 'baselines'));
+      const base = await this.folder('baselines');
       const target = join(base, baselineHash + '.' + outputFormat);
       // A crash must never leave a partial baseline under a valid content hash.
       const pending = join(base, id() + '.tmp');
@@ -230,7 +233,7 @@ export class Documents {
     const edits = validatePlan(scan, plan);
     let data: Uint8Array = source.bytes;
     if (scan.conversion) {
-      const baseline = join(this.home, 'baselines', scan.baselineHash + '.' + scan.outputFormat);
+      const baseline = join(await this.folder('baselines'), scan.baselineHash + '.' + scan.outputFormat);
       data = (await stableFile(baseline, MANUSCRIPT_MAX)).bytes;
       ensure(
         sha(data) === scan.baselineHash,
@@ -259,7 +262,8 @@ export class Documents {
           validation: response.validation ?? {},
         };
       });
-    assertOutputText(result.data, scan.outputFormat);
+    // The writer's own text may contain these characters; the export must not add any.
+    assertOutputText(result.data, scan.outputFormat, data);
     ensure(
       (await stableFile(path, MANUSCRIPT_MAX)).hash === scan.hash,
       'manuscript_changed',
@@ -274,7 +278,7 @@ export class Documents {
   }
 }
 
-export function assertOutputText(data: Uint8Array, extension: string) {
+function separatorCount(data: Uint8Array, extension: string) {
   const text = ['docx', 'hwpx'].includes(extension)
     ? Object.entries(archive(data))
         .filter(([name]) => textPart.test(name))
@@ -286,9 +290,15 @@ export function assertOutputText(data: Uint8Array, extension: string) {
           }
         })
     : [utf8(data)];
+  return text.reduce((total, value) => total + (value.match(SEPARATORS)?.length ?? 0), 0);
+}
+
+/** Refuse output that carries banned separator characters the original did not have. */
+export function assertOutputText(data: Uint8Array, extension: string, original?: Uint8Array | null) {
+  if (original === null) return;
   ensure(
-    text.every((value) => !SEPARATORS.test(value)),
+    separatorCount(data, extension) <= (original ? separatorCount(original, extension) : 0),
     'prohibited_separator_in_output',
-    'Replace prohibited separator characters in the selected source before exporting.'
+    'The generated text contains a prohibited separator character; report this to the maintainer.'
   );
 }

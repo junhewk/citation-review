@@ -9,10 +9,10 @@ import { Store } from '../src/storage/store.js';
 import { directoryLink, folder, temporary } from './synthetic.js';
 
 const assets = new URL('.', import.meta.url);
-const policy = { externalMetadata: true, publicFullText: true, modelEvidence: true };
+const off = { externalMetadata: false };
 
 test('project input aliases resolve to one grant with on-disk names', async () => {
-  await temporary('med-ref-paths-', async (base) => {
+  await temporary('citation-review-paths-', async (base) => {
     const root = await folder(base, '연구'.normalize('NFD'));
     const dir = '자료'.normalize('NFD');
     const name = 'Draft 원고.md'.normalize('NFD');
@@ -40,7 +40,7 @@ test('project input aliases resolve to one grant with on-disk names', async () =
 });
 
 test('project paths reject symlinks, traversal and the reserved data folder', async (t) => {
-  await temporary('med-ref-unlinked-', async (base) => {
+  await temporary('citation-review-unlinked-', async (base) => {
     const root = await folder(base, 'project');
     const inputs = await folder(root, 'inputs');
     const input = join(inputs, 'draft.md');
@@ -53,9 +53,15 @@ test('project paths reject symlinks, traversal and the reserved data folder', as
     const engine = await openProject(assets, root);
     try {
       const reserved = await folder(inputs, '.MED-REF');
+      await folder(inputs, '.Citation-Review');
       const hidden = join(reserved, 'draft.md');
       await writeFile(hidden, 'A private document.');
-      const blocked = ['linked-dir/draft.md', 'inputs/../inputs/draft.md', 'inputs/.MED-REF/draft.md'];
+      const blocked = [
+        'linked-dir/draft.md',
+        'inputs/../inputs/draft.md',
+        'inputs/.MED-REF/draft.md',
+        'inputs/.Citation-Review/draft.md',
+      ];
       await assert.rejects(projectInput(engine, 'library', 'linked-dir'), { code: 'outside_project' });
       try {
         await symlink(input, join(root, 'linked.md'), 'file');
@@ -76,70 +82,63 @@ test('project paths reject symlinks, traversal and the reserved data folder', as
   });
 });
 
-test('project permissions stay bound to the original directory even without grants', async () => {
-  await temporary('med-ref-project-binding-', async (base) => {
+test('a copied review database is refused, and the lookup setting stays with the project', async () => {
+  await temporary('citation-review-project-binding-', async (base) => {
     const source = await folder(base, 'source');
     const copy = await folder(base, 'copy');
     const engine = await openProject(assets, source);
     try {
-      engine.localPolicy(policy);
-      assert.equal(engine.projectStatus().grants.length, 0);
+      assert.deepEqual(engine.policy(), { externalMetadata: true });
+      engine.setLookups(false);
     } finally {
       await engine.close();
     }
 
-    const copyHome = join(copy, '.med-ref');
-    await cp(join(source, '.med-ref'), copyHome, { recursive: true });
+    const copyHome = join(copy, '.citation-review');
+    await cp(join(source, '.citation-review'), copyHome, { recursive: true });
     await assert.rejects(openProject(assets, copy), { code: 'project_moved' });
     await assert.rejects(Engine.open(assets, { home: copyHome }), { code: 'project_moved' });
 
     const original = await openProject(assets, source, false);
     try {
-      assert.deepEqual(original.policy(), policy);
+      assert.deepEqual(original.policy(), off);
     } finally {
       await original.close();
     }
     await rename(source, join(base, 'parked'));
     await folder(base, 'source');
-    await cp(copyHome, join(source, '.med-ref'), { recursive: true });
+    await cp(copyHome, join(source, '.citation-review'), { recursive: true });
     const restored = await openProject(assets, source);
     try {
-      assert.deepEqual(restored.policy(), {
-        externalMetadata: false,
-        publicFullText: false,
-        modelEvidence: false,
-      });
+      // An explicit earlier opt-out is respected.
+      assert.deepEqual(restored.policy(), off);
     } finally {
       await restored.close();
     }
   });
 });
 
-test('an older unbound project retains its identity without inheriting transfer permissions', async () => {
-  await temporary('med-ref-legacy-project-', async (root) => {
-    const home = join(root, '.med-ref');
+test('an older unbound project retains its identity and its opt-out', async () => {
+  await temporary('citation-review-legacy-project-', async (root) => {
+    const home = await folder(root, '.med-ref');
     const store = await Store.open(home, true);
     const libraryId = store.get<string>('library_id');
     try {
-      store.set('policy', policy);
+      store.set('policy', off);
     } finally {
       store.close();
     }
-    const migrated = await openProject(assets, root);
+    const opened = await openProject(assets, root);
     try {
-      assert.equal(migrated.store.get('library_id'), libraryId);
-      assert.deepEqual(migrated.policy(), {
-        externalMetadata: false,
-        publicFullText: false,
-        modelEvidence: false,
-      });
-      migrated.localPolicy(policy);
+      assert.equal(opened.store.get('library_id'), libraryId);
+      assert.deepEqual(opened.policy(), off);
+      opened.setLookups(true);
     } finally {
-      await migrated.close();
+      await opened.close();
     }
     const reopened = await openProject(assets, root);
     try {
-      assert.deepEqual(reopened.policy(), policy);
+      assert.deepEqual(reopened.policy(), { externalMetadata: true });
     } finally {
       await reopened.close();
     }

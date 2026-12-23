@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' file:; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>med-ref | 원고 인용 근거 검증 실습</title>
+<title>Citation Review | 원고 인용 근거 검증 실습</title>
 <style>
 :root {
   color-scheme: light;
@@ -114,7 +114,7 @@ ol.tips { padding-left: 24px }
         <path d="M10 27V10h11l7 7v10H10Z" stroke="#fff" stroke-width="2.2" fill="none" stroke-linejoin="round"/>
         <path d="m15 20 3 3 6-7" stroke="#bef7cf" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
-      med-ref
+      Citation Review
     </div>
     <span class="subtitle">원고 인용 근거 검증 실습</span>
   </header>
@@ -123,7 +123,7 @@ ol.tips { padding-left: 24px }
   </ol>
   <section id="fallback">
     <h1>실습 ZIP 압축 풀기</h1>
-    <p>실습 ZIP 파일을 마우스 오른쪽 버튼으로 클릭하고 <b>모두 압축 풀기</b>를 선택하세요.</p>
+    <p>실습 ZIP을 다운로드 폴더 등 로컬 폴더에 저장하세요. Windows에서는 ZIP 파일을 마우스 오른쪽 버튼으로 클릭하고 <b>모두 압축 풀기</b>를 선택하세요. macOS에서는 ZIP 파일을 두 번 클릭해 압축을 푸세요.</p>
     <p>압축을 푼 폴더에서 <b>시작.html</b>을 두 번 클릭하세요. 같은 위치에 <b>준비</b>와 <b>실습</b> 폴더가 있어야 합니다.</p>
   </section>
   <section hidden id="panel" aria-labelledby="title">
@@ -135,10 +135,11 @@ ol.tips { padding-left: 24px }
   <div class="foot" hidden id="foot">
     <button class="back" id="back">← 이전으로</button>
     <button id="home">앱 다시 선택</button>
-    <span>Windows 실습용 / med-ref 0.2.0</span>
+    <span id="kitLabel">대학원 실습용 / Citation Review 0.3.0</span>
   </div>
 </main>
 <template id="choose">
+  <p><strong>서지를 따로 관리하지 말고 원고에 바로 doi만 적어두시면 됩니다. 나머지 작업은 AI에게 맡기세요.</strong></p>
   <p>보건의료 분야 대학원 강의 및 세미나용 실습입니다. 제공된 원고와 논문 세 편을 검토할 데스크톱 앱을 선택하세요.</p>
   <button class="choice" id="chatgpt">
     <span class="icon">

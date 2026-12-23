@@ -1,0 +1,81 @@
+{
+ "status": "ok",
+ "message-type": "work",
+ "message": {
+  "DOI": "10.1073/pnas.120163297",
+  "type": "journal-article",
+  "title": [
+   "One-step inactivation of chromosomal genes in\n                    <i>Escherichia coli</i>\n                    K-12 using PCR products"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "Proceedings of the National Academy of Sciences"
+  ],
+  "short-container-title": [
+   "Proc. Natl. Acad. Sci. U.S.A."
+  ],
+  "publisher": "National Academy of Sciences",
+  "prefix": "10.1073",
+  "published": {
+   "date-parts": [
+    [
+     2000,
+     5,
+     30
+    ]
+   ]
+  },
+  "published-print": {
+   "date-parts": [
+    [
+     2000,
+     6,
+     6
+    ]
+   ]
+  },
+  "published-online": {
+   "date-parts": [
+    [
+     2000,
+     5,
+     30
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2000,
+     5,
+     30
+    ]
+   ]
+  },
+  "author": [
+   {
+    "given": "Kirill A.",
+    "family": "Datsenko",
+    "sequence": "first"
+   },
+   {
+    "given": "Barry L.",
+    "family": "Wanner",
+    "sequence": "additional"
+   }
+  ],
+  "volume": "97",
+  "issue": "12",
+  "page": "6640-6645",
+  "language": "en",
+  "ISSN": [
+   "0027-8424",
+   "1091-6490"
+  ],
+  "resource": {
+   "primary": {
+    "URL": "https://pnas.org/doi/full/10.1073/pnas.120163297"
+   }
+  }
+ }
+}

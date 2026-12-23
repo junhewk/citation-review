@@ -3,8 +3,11 @@ import { expectedParagraph, type Edit, type EditPlan, type Paragraph, type Prote
 import { bytes, utf8 } from './xml.js';
 
 type MarkdownParagraph = Paragraph & { offset: number };
-const OPEN = '<!-- med-ref:references -->';
-const CLOSE = '<!-- /med-ref:references -->';
+const OPEN = '<!-- citation-review:references -->';
+const CLOSE = '<!-- /citation-review:references -->';
+// Manuscripts exported before the rename carry the earlier marker.
+const OPENS = [OPEN, '<!-- med-ref:references -->'];
+const CLOSES = [CLOSE, '<!-- /med-ref:references -->'];
 
 function inline(text: string): ProtectedRange[] {
   const ranges: ProtectedRange[] = [];
@@ -94,10 +97,10 @@ function scan(data: Uint8Array) {
       refs.add(ref[1].toLowerCase());
       continue;
     }
-    if (trimmed.trim() === OPEN || trimmed.trim() === CLOSE) {
+    if (OPENS.includes(trimmed.trim()) || CLOSES.includes(trimmed.trim())) {
       push();
       regionMarkers.push({
-        type: trimmed.trim() === OPEN ? 'open' : 'close',
+        type: OPENS.includes(trimmed.trim()) ? 'open' : 'close',
         start: match.index,
         end: match.index + match[0].length,
       });
@@ -149,8 +152,16 @@ export function applyMarkdown(data: Uint8Array, plan: EditPlan, edits: Edit[]) {
     return { start: offset + item.start, end: offset + item.end, text: item.text };
   });
   if (plan.bibliography.length || plan.bibliographyParagraphs.length) {
-    const selected = plan.bibliographyParagraphs.map((index) => base.paragraphs[index]);
+    // Only the entries themselves are replaced, with their line ends. Code, comments and
+    // anything else between them stays byte for byte.
+    const entries = plan.bibliographyParagraphs.slice(1).map((index) => {
+      const { offset, text } = base.paragraphs[index];
+      const end = base.source.indexOf('\n', offset + text.length);
+      return { start: offset, end: end < 0 ? base.source.length : end + 1 };
+    });
     const blocks = plan.bibliography.map((line) => line + newline).join('');
+    const replace = (spans: { start: number; end: number }[], text: string) =>
+      spans.forEach((span, i) => patches.push({ ...span, text: i ? '' : text }));
     if (base.regionMarkers.length) {
       const [open, close] = base.regionMarkers;
       ensure(
@@ -159,18 +170,31 @@ export function applyMarkdown(data: Uint8Array, plan: EditPlan, edits: Edit[]) {
           close.type === 'close' &&
           close.start >= open.end,
         'invalid_bibliography_region',
-        'Use a single complete med-ref bibliography region.'
+        'Use a single complete citation-review bibliography region.'
       );
-      patches.push({ start: open.end, end: close.start, text: blocks });
-    } else if (selected.length) {
-      const head = selected[0];
-      const last = selected.at(-1)!;
-      const start = head.offset + head.text.length;
-      patches.push({
-        start,
-        end: last.offset + last.text.length,
-        text: newline + newline + OPEN + newline + blocks + CLOSE,
-      });
+      const inside = entries.filter((span) => span.start >= open.end && span.end <= close.start);
+      let others = '';
+      let from = open.end;
+      for (const span of inside) {
+        others += base.source.slice(from, span.start);
+        from = span.end;
+      }
+      others += base.source.slice(from, close.start);
+      if (!others.trim()) patches.push({ start: open.end, end: close.start, text: blocks });
+      else {
+        ensure(
+          inside.length,
+          'invalid_bibliography_region',
+          'The reference region holds text that is not a recognised entry, so it was left as written.'
+        );
+        replace(inside, blocks);
+      }
+      for (const span of entries.filter((item) => !inside.includes(item))) patches.push({ ...span, text: '' });
+    } else if (entries.length) replace(entries, OPEN + newline + blocks + CLOSE + newline);
+    else if (plan.bibliographyParagraphs.length) {
+      const head = base.paragraphs[plan.bibliographyParagraphs[0]];
+      const end = head.offset + head.text.length;
+      patches.push({ start: end, end, text: newline + newline + OPEN + newline + blocks + CLOSE });
     } else {
       const separator =
         !base.source || base.source.endsWith(newline + newline)
@@ -211,7 +235,7 @@ export function applyMarkdown(data: Uint8Array, plan: EditPlan, edits: Edit[]) {
   ensure(
     next === expected.length,
     'markdown_validation_failed',
-    'Check the citation or bibliography boundaries in Markdown.'
+    'The rewritten copy changed more than the citations and reference list, so it was discarded.'
   );
   for (const item of plan.bibliography)
     ensure(result.includes(item), 'markdown_bibliography_validation_failed', 'Rebuild the bibliography.');

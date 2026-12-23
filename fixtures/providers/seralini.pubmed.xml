@@ -1,0 +1,69 @@
+<PubmedArticleSet>
+ <PubmedArticle>
+  <MedlineCitation Status="MEDLINE" Owner="NLM" IndexingMethod="Manual">
+   <PMID Version="1">22999595</PMID>
+   <Article PubModel="Print-Electronic">
+    <Journal>
+     <ISSN IssnType="Electronic">1873-6351</ISSN>
+     <JournalIssue CitedMedium="Internet">
+      <Volume>50</Volume>
+      <Issue>11</Issue>
+      <PubDate>
+       <Year>2012</Year>
+       <Month>Nov</Month>
+      </PubDate>
+     </JournalIssue>
+     <Title>Food and chemical toxicology : an international journal published for the British Industrial Biological Research Association</Title>
+     <ISOAbbreviation>Food Chem Toxicol</ISOAbbreviation>
+    </Journal>
+    <ArticleTitle>Long term toxicity of a Roundup herbicide and a Roundup-tolerant genetically modified maize.</ArticleTitle>
+    <Pagination>
+     <StartPage>4221</StartPage>
+     <EndPage>4231</EndPage>
+     <MedlinePgn>4221-31</MedlinePgn>
+    </Pagination>
+    <AuthorList CompleteYN="Y">
+     <Author ValidYN="Y">
+      <LastName>Séralini</LastName>
+      <ForeName>Gilles-Eric</ForeName>
+      <Initials>GE</Initials>
+     </Author>
+     <Author ValidYN="Y">
+      <LastName>Clair</LastName>
+      <ForeName>Emilie</ForeName>
+      <Initials>E</Initials>
+     </Author>
+     <Author ValidYN="Y">
+      <LastName>Mesnage</LastName>
+      <ForeName>Robin</ForeName>
+      <Initials>R</Initials>
+     </Author>
+    </AuthorList>
+    <Language>eng</Language>
+    <PublicationTypeList>
+     <PublicationType UI="D016428">Journal Article</PublicationType>
+     <PublicationType UI="D013485">Research Support, Non-U.S. Gov't</PublicationType>
+     <PublicationType UI="D016441">Retracted Publication</PublicationType>
+    </PublicationTypeList>
+    <ArticleDate DateType="Electronic">
+     <Year>2012</Year>
+     <Month>09</Month>
+     <Day>19</Day>
+    </ArticleDate>
+   </Article>
+   <CommentsCorrectionsList>
+    <CommentsCorrections RefType="RetractionIn">
+     <RefSource>Food Chem Toxicol. 2014 Jan;63:244. doi: 10.1016/j.fct.2013.11.047.</RefSource>
+     <PMID Version="1">24490213</PMID>
+    </CommentsCorrections>
+   </CommentsCorrectionsList>
+  </MedlineCitation>
+  <PubmedData>
+   <ArticleIdList>
+    <ArticleId IdType="pubmed">22999595</ArticleId>
+    <ArticleId IdType="doi">10.1016/j.fct.2012.08.005</ArticleId>
+    <ArticleId IdType="pii">S0278-6915(12)00563-7</ArticleId>
+   </ArticleIdList>
+  </PubmedData>
+ </PubmedArticle>
+</PubmedArticleSet>

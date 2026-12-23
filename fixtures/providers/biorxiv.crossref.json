@@ -1,0 +1,106 @@
+{
+ "status": "ok",
+ "message-type": "work",
+ "message": {
+  "DOI": "10.1101/2020.01.30.927871",
+  "type": "posted-content",
+  "subtype": "preprint",
+  "title": [
+   "Uncanny similarity of unique inserts in the 2019-nCoV spike protein to HIV-1 gp120 and Gag"
+  ],
+  "subtitle": [],
+  "container-title": [],
+  "short-container-title": [],
+  "publisher": "openRxiv",
+  "prefix": "10.64898",
+  "published": {
+   "date-parts": [
+    [
+     2020,
+     1,
+     31
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2020,
+     1,
+     31
+    ]
+   ]
+  },
+  "posted": {
+   "date-parts": [
+    [
+     2020,
+     1,
+     31
+    ]
+   ]
+  },
+  "author": [
+   {
+    "given": "Prashant",
+    "family": "Pradhan",
+    "sequence": "first"
+   },
+   {
+    "given": "Ashutosh Kumar",
+    "family": "Pandey",
+    "sequence": "additional"
+   },
+   {
+    "given": "Akhilesh",
+    "family": "Mishra",
+    "sequence": "additional"
+   }
+  ],
+  "update-to": [
+   {
+    "DOI": "10.1101/2020.01.30.927871",
+    "type": "retraction",
+    "label": "Retraction",
+    "source": "retraction-watch",
+    "updated": {
+     "date-parts": [
+      [
+       2020,
+       2,
+       2
+      ]
+     ],
+     "date-time": "2020-02-02T00:00:00Z",
+     "timestamp": 1580601600000
+    },
+    "record-id": "22317"
+   }
+  ],
+  "updated-by": [
+   {
+    "DOI": "10.1101/2020.01.30.927871",
+    "type": "retraction",
+    "label": "Retraction",
+    "source": "retraction-watch",
+    "updated": {
+     "date-parts": [
+      [
+       2020,
+       2,
+       2
+      ]
+     ],
+     "date-time": "2020-02-02T00:00:00Z",
+     "timestamp": 1580601600000
+    },
+    "record-id": "22317"
+   }
+  ],
+  "resource": {
+   "primary": {
+    "URL": "http://biorxiv.org/lookup/doi/10.1101/2020.01.30.927871"
+   }
+  }
+ }
+}

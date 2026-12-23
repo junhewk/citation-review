@@ -8,13 +8,13 @@
 *.ris -text whitespace=cr-at-eol,-blank-at-eol
 
 # Keep the packaged runtime byte for byte, including bundled code and licenses.
-plugins/med-ref/server/** -text !eol linguist-generated
-plugins/med-ref/server/pdfjs/** whitespace=-blank-at-eol,-blank-at-eof
-plugins/med-ref/server/**/*.bcmap binary
-plugins/med-ref/server/**/*.pfb binary
-plugins/med-ref/server/**/*.ttf binary
+plugins/citation-review/server/** -text !eol linguist-generated
+plugins/citation-review/server/pdfjs/** whitespace=-blank-at-eol,-blank-at-eof
+plugins/citation-review/server/**/*.bcmap binary
+plugins/citation-review/server/**/*.pfb binary
+plugins/citation-review/server/**/*.ttf binary
 
 # These copies are refreshed from the corresponding source directories.
-plugins/med-ref/skills/** linguist-generated
-plugins/med-ref/docs/** linguist-generated
-plugins/med-ref/practice/** linguist-generated
+plugins/citation-review/skills/** linguist-generated
+plugins/citation-review/docs/** linguist-generated
+plugins/citation-review/practice/** linguist-generated

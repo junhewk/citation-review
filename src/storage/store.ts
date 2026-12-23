@@ -1,12 +1,16 @@
 import { DatabaseSync, backup, type SQLInputValue } from 'node:sqlite';
-import { chmodSync, existsSync, lstatSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, lstatSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import { date, ensure, fromJson, id, json, now } from '../core/common.js';
-import { canonical, exactPath, inside, privateDir } from '../core/files.js';
+import { canonical, exactPath, inside, privateDir, standing } from '../core/files.js';
+import { dataFolder, isDataFolder } from '../core/product.js';
+import { migrate } from './migrate.js';
+import { upgradeV2 } from './schema-v2.js';
 
-const SCHEMA_VERSION = 1;
-const schema = `
+export const SCHEMA_VERSION = 2;
+/** The 0.2.0 schema. A new database gets this and then the v2 upgrade. */
+export const schemaV1 = `
   CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
   CREATE TABLE grants (
     id TEXT PRIMARY KEY, role TEXT NOT NULL, path TEXT NOT NULL, active INTEGER NOT NULL,
@@ -143,8 +147,9 @@ const schema = `
 
 export type GrantRole = 'library' | 'manuscript' | 'output' | 'style' | 'references' | 'note';
 export type Grant = { id: string; role: GrantRole; path: string; active: number };
-export type Policy = { externalMetadata: boolean; publicFullText: boolean; modelEvidence: boolean };
-export const localPolicy: Policy = { externalMetadata: false, publicFullText: false, modelEvidence: false };
+/** Looking up the DOI and PMID written in a manuscript is on unless someone turns it off. */
+export type Policy = { externalMetadata: boolean };
+export const defaultPolicy: Policy = { externalMetadata: true };
 
 export class Store {
   private constructor(
@@ -154,18 +159,39 @@ export class Store {
     readonly projectDir?: string
   ) {}
 
+  private opened: string | null = null;
+
+  private standing() {
+    return standing([this.projectDir ?? this.home, this.home, this.filename]);
+  }
+
+  /** Whether the project, its data folder and the database are still the ones that were opened. */
+  inPlace() {
+    return this.opened !== null && this.standing() === this.opened;
+  }
+
+  /** A folder inside the data folder, made or used only while that folder is where it was. */
+  async privateFolder(name: string) {
+    ensure(
+      this.inPlace(),
+      'data_folder_changed',
+      'Restore the project and its review data folder, then call review again.'
+    );
+    return privateDir(join(this.home, name));
+  }
+
   static async open(home: string, create = false, projectDir?: string) {
     const root =
       projectDir === undefined ? undefined : await exactPath(projectDir, 'directory', 'invalid_project');
     if (root) {
       const parent = dirname(home);
       ensure(
-        basename(home) === '.med-ref' &&
+        isDataFolder(basename(home)) &&
           (parent === root || (await exactPath(parent, 'directory', 'invalid_data_home')) === root),
         'invalid_data_home',
-        'Use the .med-ref folder inside the project.'
+        'Use the .citation-review folder inside the project.'
       );
-      home = join(root, '.med-ref');
+      home = dataFolder(root);
       if (create) {
         await mkdir(home, { mode: 0o700 }).catch((error: NodeJS.ErrnoException) => {
           if (error.code !== 'EEXIST') throw error;
@@ -179,7 +205,7 @@ export class Store {
         : await canonical(home, 'directory');
     ensure(
       root
-        ? dirname(directory) === root && basename(directory).toLowerCase() === '.med-ref'
+        ? dirname(directory) === root && isDataFolder(basename(directory))
         : directory === home,
       'invalid_data_home',
       'Use a real project data folder.'
@@ -197,6 +223,7 @@ export class Store {
       'library.sqlite3-wal',
       'library.sqlite3-shm',
       'library.sqlite3-journal',
+      'migrate.lock',
     ]) {
       const file = lstatSync(join(directory, name), { throwIfNoEntry: false });
       ensure(
@@ -211,7 +238,7 @@ export class Store {
       ensure(
         file.isFile() && !file.isSymbolicLink() && file.size < 128,
         'invalid_library_pin',
-        'Restore the med-ref library identity from the original data directory.'
+        'Restore the library identity file from the original data directory.'
       );
     }
     const filename = join(directory, 'library.sqlite3');
@@ -227,7 +254,7 @@ export class Store {
       ensure(
         file.isFile() && !file.isSymbolicLink(),
         'invalid_database_path',
-        'Choose a local directory with a regular med-ref database.'
+        'Choose a local directory with a regular review database.'
       );
       ensure(
         file.size > 0 || !pinned,
@@ -235,7 +262,14 @@ export class Store {
         'Restore the empty database from the original library backup.'
       );
     }
-    const db = new DatabaseSync(filename, { timeout: 5000, allowExtension: false });
+    let db: DatabaseSync;
+    try {
+      db = new DatabaseSync(filename, { timeout: 5000, allowExtension: false });
+    } catch (error) {
+      // SQLite only says it cannot open the file. Listing the folder says whether the system refused it.
+      readdirSync(directory);
+      throw error;
+    }
     const store = new Store(db, directory, filename, root);
     try {
       db.exec('PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;');
@@ -243,7 +277,7 @@ export class Store {
       ensure(
         version <= SCHEMA_VERSION,
         'newer_database',
-        'Use the same or newer med-ref build in both hosts.'
+        'Use the same or newer citation-review build in both hosts.'
       );
       if (pinned) {
         ensure(version !== 0, 'database_uninitialized', 'Restore the original library database.');
@@ -256,49 +290,43 @@ export class Store {
       }
       if (process.platform !== 'win32') chmodSync(filename, 0o600);
       db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL;');
-      store.tx(() => {
-        const current = store.one<{ user_version: number }>('PRAGMA user_version')!.user_version;
-        ensure(
-          current <= SCHEMA_VERSION,
-          'newer_database',
-          'Use the same or newer med-ref build in both hosts.'
-        );
-        if (current === 0) {
+      if (version === 0)
+        store.tx(() => {
+          const current = store.one<{ user_version: number }>('PRAGMA user_version')!.user_version;
+          if (current !== 0) return;
           ensure(create, 'database_uninitialized', 'Open the project to initialize its database.');
           ensure(
             !store.one("SELECT name FROM sqlite_master WHERE type = 'table'"),
             'unknown_database',
-            'Choose a fresh med-ref directory or restore its backup.'
+            'Choose a fresh data directory or restore its backup.'
           );
-          db.exec(schema);
+          db.exec(schemaV1);
+          db.exec(upgradeV2);
           store.run('INSERT INTO settings VALUES (?,?)', 'library_id', json(id()));
-          store.run('INSERT INTO settings VALUES (?,?)', 'policy', json(localPolicy));
+          store.run('INSERT INTO settings VALUES (?,?)', 'policy', json(defaultPolicy));
           if (rootBinding) store.set('project_root', rootBinding);
-          db.exec('PRAGMA user_version = 1');
-        } else {
-          const binding = store.one<{ value: string }>("SELECT value FROM settings WHERE key='project_root'");
-          const recovery = 'Restore the original project folder or move its .med-ref aside and reindex.';
-          if (binding)
-            ensure(root && fromJson<string[]>(binding.value)[0] === root, 'project_moved', recovery);
-          if (root && rootBinding) {
-            for (const row of store.all<Grant>('SELECT * FROM grants WHERE active=1')) {
-              ensure(
-                isAbsolute(row.path) && inside(root, row.path) && !inside(directory, row.path),
-                'project_moved',
-                recovery
-              );
-            }
-            // Legacy projects and backups restored at the original path retain
-            // history, but must not inherit transfer consent or cached results.
-            if (binding?.value !== json(rootBinding)) {
-              store.set('project_root', rootBinding);
-              store.set('policy', localPolicy);
-              store.set('policy_revision', id());
-              store.run('DELETE FROM requests WHERE result IS NOT NULL');
-            }
-          }
-        }
-      });
+          db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+        });
+      // A project that moved is refused before anything is upgraded or written.
+      const binding = store.one<{ value: string }>("SELECT value FROM settings WHERE key='project_root'");
+      const recovery = `Restore the original project folder or move its ${basename(directory)} aside and reindex.`;
+      if (binding) ensure(root && fromJson<string[]>(binding.value)[0] === root, 'project_moved', recovery);
+      if (root)
+        for (const row of store.all<Grant>('SELECT * FROM grants WHERE active=1'))
+          ensure(
+            isAbsolute(row.path) && inside(root, row.path) && !inside(directory, row.path),
+            'project_moved',
+            recovery
+          );
+      if (store.one<{ user_version: number }>('PRAGMA user_version')!.user_version === 1)
+        await migrate(db, directory);
+      ensure(
+        store.one<{ user_version: number }>('PRAGMA user_version')!.user_version === SCHEMA_VERSION,
+        'newer_database',
+        'Use the same or newer citation-review build in both hosts.'
+      );
+      // A folder restored at the same path keeps its history and records the new identity.
+      if (rootBinding && binding?.value !== json(rootBinding)) store.tx(() => store.set('project_root', rootBinding));
       const libraryId = store.get<string>('library_id');
       if (!pinned) {
         try {
@@ -312,6 +340,7 @@ export class Store {
         'library_id_mismatch',
         'Restore the library database that matches the selected data directory.'
       );
+      store.opened = store.standing();
       return store;
     } catch (error) {
       db.close();
@@ -378,7 +407,7 @@ export class Store {
   }
 
   async snapshot() {
-    const folder = await privateDir(join(this.home, 'backups'));
+    const folder = await this.privateFolder('backups');
     const filename = 'library-' + date(now()).replace(/[:.]/g, '-') + '-' + id().slice(0, 8) + '.sqlite3';
     const target = join(folder, filename);
     await backup(this.db, target);

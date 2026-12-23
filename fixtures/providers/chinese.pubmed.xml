@@ -1,0 +1,45 @@
+<PubmedArticleSet>
+ <PubmedArticle>
+  <MedlineCitation Status="MEDLINE" Owner="NLM" IndexingMethod="Curated">
+   <PMID Version="1">32064853</PMID>
+   <Article PubModel="Print">
+    <Journal>
+     <ISSN IssnType="Print">0254-6450</ISSN>
+     <JournalIssue CitedMedium="Print">
+      <Volume>41</Volume>
+      <Issue>2</Issue>
+      <PubDate>
+       <Year>2020</Year>
+       <Month>Feb</Month>
+       <Day>10</Day>
+      </PubDate>
+     </JournalIssue>
+     <Title>Zhonghua liu xing bing xue za zhi = Zhonghua liuxingbingxue zazhi</Title>
+     <ISOAbbreviation>Zhonghua Liu Xing Bing Xue Za Zhi</ISOAbbreviation>
+    </Journal>
+    <ArticleTitle>[The epidemiological characteristics of an outbreak of 2019 novel coronavirus diseases (COVID-19) in China].</ArticleTitle>
+    <Pagination>
+     <StartPage>145</StartPage>
+     <EndPage>151</EndPage>
+     <MedlinePgn>145-151</MedlinePgn>
+    </Pagination>
+    <AuthorList CompleteYN="Y">
+     <Author ValidYN="Y">
+      <CollectiveName>Epidemiology Working Group for NCIP Epidemic Response, Chinese Center for Disease Control and Prevention</CollectiveName>
+     </Author>
+    </AuthorList>
+    <Language>chi</Language>
+    <PublicationTypeList>
+     <PublicationType UI="D016428">Journal Article</PublicationType>
+    </PublicationTypeList>
+   </Article>
+   <CommentsCorrectionsList />
+  </MedlineCitation>
+  <PubmedData>
+   <ArticleIdList>
+    <ArticleId IdType="pubmed">32064853</ArticleId>
+    <ArticleId IdType="doi">10.3760/cma.j.issn.0254-6450.2020.02.003</ArticleId>
+   </ArticleIdList>
+  </PubmedData>
+ </PubmedArticle>
+</PubmedArticleSet>

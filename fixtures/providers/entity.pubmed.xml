@@ -1,0 +1,39 @@
+<PubmedArticleSet>
+ <PubmedArticle>
+  <MedlineCitation Status="MEDLINE" Owner="NLM" IndexingMethod="Manual">
+   <PMID Version="1">29939940</PMID>
+   <Article PubModel="Print">
+    <Journal>
+     <ISSN IssnType="Electronic">1873-233X</ISSN>
+     <JournalIssue CitedMedium="Internet">
+      <Volume>132</Volume>
+      <Issue>1</Issue>
+      <PubDate>
+       <Year>2018</Year>
+       <Month>Jul</Month>
+      </PubDate>
+     </JournalIssue>
+     <Title>Obstetrics and gynecology</Title>
+     <ISOAbbreviation>Obstet Gynecol</ISOAbbreviation>
+    </Journal>
+    <ArticleTitle>ACOG Committee Opinion No. 743: Low-Dose Aspirin Use During Pregnancy.</ArticleTitle>
+    <Pagination>
+     <StartPage>e44</StartPage>
+     <EndPage>e52</EndPage>
+     <MedlinePgn>e44-e52</MedlinePgn>
+    </Pagination>
+    <Language>eng</Language>
+    <PublicationTypeList>
+     <PublicationType UI="D016428">Journal Article</PublicationType>
+    </PublicationTypeList>
+   </Article>
+  </MedlineCitation>
+  <PubmedData>
+   <ArticleIdList>
+    <ArticleId IdType="pubmed">29939940</ArticleId>
+    <ArticleId IdType="doi">10.1097/AOG.0000000000002708</ArticleId>
+    <ArticleId IdType="pii">00006250-201807000-00057</ArticleId>
+   </ArticleIdList>
+  </PubmedData>
+ </PubmedArticle>
+</PubmedArticleSet>

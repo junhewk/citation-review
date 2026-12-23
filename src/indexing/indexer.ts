@@ -1,7 +1,8 @@
 import { lstat, readdir } from 'node:fs/promises';
-import { extname, join, relative } from 'node:path';
-import { ensure, failure, fromJson, json, now } from '../core/common.js';
+import { extname, join, relative, sep } from 'node:path';
+import { ensure, failure, fromJson, isRefused, json, now } from '../core/common.js';
 import { exactPath, inside, resolveChild, stableFile, stamp } from '../core/files.js';
+import { isDataFolder } from '../core/product.js';
 import type { Catalog, Link } from '../providers/catalog.js';
 import type { Job, JobContext, Jobs } from '../storage/jobs.js';
 import type { Store } from '../storage/store.js';
@@ -27,7 +28,7 @@ type Page = {
   layout: string;
 };
 
-function normalizedText(raw: string) {
+export function normalizedText(raw: string) {
   let text = '';
   const ranges: [number, number, number, number][] = [];
   const tokens = /\p{L}-[ \t]*\r?\n[ \t]*(?=\p{L})|\s+|[^\s][\p{M}]*/gu;
@@ -129,6 +130,7 @@ export class Indexer {
 
   private async walk(root: string, recursive: boolean, context: JobContext) {
     const names: string[] = [];
+    const refused: string[] = [];
     let skippedLinks = 0;
     let incomplete = false;
     const directories = [root];
@@ -137,13 +139,16 @@ export class Indexer {
       const name = directories.pop()!;
       const entries = await exactPath(name, 'directory')
         .then((path) => readdir(path, { withFileTypes: true }))
-        .catch(() => null);
+        .catch((error: unknown) => {
+          if (isRefused(error)) refused.push(name);
+          return null;
+        });
       if (!entries) {
         incomplete = true;
         continue;
       }
       for (const item of entries) {
-        if (item.name.toLowerCase() === '.med-ref') continue;
+        if (isDataFolder(item.name)) continue;
         if (item.isSymbolicLink()) {
           skippedLinks++;
           continue;
@@ -158,7 +163,7 @@ export class Indexer {
         'Divide the PDF folder into smaller registered roots.'
       );
     }
-    return { names, incomplete, skippedLinks };
+    return { names, incomplete, skippedLinks, refused };
   }
 
   private async run(job: Job, context: JobContext) {
@@ -166,7 +171,7 @@ export class Indexer {
     const grant = this.store.grant(root.id, 'library');
     const force = fromJson<{ force: boolean }>(job.payload).force;
     const list = await this.walk(grant.path, Boolean(root.recursive), context);
-    if (list.incomplete && list.names.length === 0) {
+    if (list.incomplete && list.names.length === 0 && !list.refused.length) {
       this.store.run("UPDATE roots SET status='offline' WHERE id=?", root.id);
       ensure(false, 'root_offline', 'Reconnect the selected folder and resume the job.');
     }
@@ -305,7 +310,14 @@ export class Indexer {
         "SELECT COUNT(*) n FROM job_items WHERE job_id=? AND state<>'ready'",
         job.id
       )!.n;
-      const state = list.incomplete || failed ? 'incomplete' : 'ready';
+      // Folders and files the system refused, as the project knows them.
+      const blocked = [
+        ...list.refused,
+        ...this.store
+          .all<{ name: string }>("SELECT name FROM job_items WHERE job_id=? AND state='permission_denied'", job.id)
+          .map((item) => join(grant.path, item.name)),
+      ].map((path) => relative(this.store.projectDir ?? grant.path, path).split(sep).join('/'));
+      const state = blocked.length ? 'blocked' : list.incomplete || failed ? 'incomplete' : 'ready';
       this.store.run(
         'UPDATE roots SET status=?,generation=?,finished=? WHERE id=?',
         state,
@@ -348,6 +360,7 @@ export class Indexer {
         failed,
         skipped_links: list.skippedLinks,
         incomplete: state !== 'ready',
+        ...(blocked.length ? { blocked } : {}),
       };
     });
   }
@@ -468,6 +481,7 @@ export class Indexer {
 
   async inspectBlob(hash: string): Promise<'ready' | 'changed' | 'unavailable'> {
     let changed = false;
+    let refused: unknown;
     const paths = this.store.all<{ root: string; name: string }>(
       `SELECT g.path root,p.name FROM paths p
       JOIN grants g ON g.id=p.root_id WHERE p.hash=? AND g.active=1 ORDER BY p.root_id,p.name`,
@@ -484,8 +498,9 @@ export class Indexer {
         }
         if ((await stableFile(path, PDF_MAX, item.root)).hash === hash) return 'ready';
         changed = true;
-      } catch {
-        /* Try another registered copy. */
+      } catch (error) {
+        // Try another registered copy.
+        if (isRefused(error)) refused = error;
       }
     }
     const cached = this.store.one("SELECT 1 FROM cache_files WHERE hash=? AND state='ready'", hash);
@@ -498,6 +513,7 @@ export class Indexer {
         /* The cache may be on an unavailable drive. */
       }
     }
+    if (refused && !changed) throw refused;
     return changed ? 'changed' : 'unavailable';
   }
 

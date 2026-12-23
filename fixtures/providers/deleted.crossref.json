@@ -1,0 +1,51 @@
+{
+ "status": "ok",
+ "message-type": "work",
+ "message": {
+  "DOI": "10.1371/journal.pmed.9999999",
+  "type": "journal-article",
+  "title": [
+   "10.1371/journal.pmed.9999999"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "CrossRef Listing of Deleted DOIs"
+  ],
+  "short-container-title": [
+   "CrossRef Listing of Deleted DOIs"
+  ],
+  "publisher": "Unmaintained records",
+  "prefix": "10.50505",
+  "published": {
+   "date-parts": [
+    [
+     2000
+    ]
+   ]
+  },
+  "published-print": {
+   "date-parts": [
+    [
+     2000
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2000
+    ]
+   ]
+  },
+  "volume": "1",
+  "language": "en",
+  "ISSN": [
+   "0849-6757"
+  ],
+  "resource": {
+   "primary": {
+    "URL": "http://www.crossref.org/deleted_DOI.html"
+   }
+  }
+ }
+}

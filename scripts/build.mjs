@@ -1,5 +1,5 @@
 import { build } from 'esbuild';
-import { cp, lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { cp, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const testing = process.argv.includes('--test');
-const stage = await mkdtemp(join(testing ? tmpdir() : root, '.med-ref-build-'));
+const stage = await mkdtemp(join(testing ? tmpdir() : root, '.citation-review-build-'));
 const output = join(stage, 'server');
 const runtimeDependencies = join(root, 'node_modules');
 
@@ -25,8 +25,8 @@ async function scanRuntime(directory) {
   }
 }
 
-function run(file, args) {
-  const result = spawnSync(file, args, { cwd: root, stdio: 'inherit' });
+function run(file, args, env = process.env) {
+  const result = spawnSync(file, args, { cwd: root, env, stdio: 'inherit' });
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error('Build or test command failed');
 }
@@ -75,6 +75,7 @@ try {
   await mkdir(licenses);
   for (const [name, filename] of [
     ['fflate', 'LICENSE'],
+    ['smol-toml', 'LICENSE'],
     ['xmlchars', 'LICENSE'],
     ['zod', 'LICENSE'],
   ]) {
@@ -86,6 +87,7 @@ try {
     join(licenses, 'components.txt'),
     'PDF.js 4.10.38: Apache-2.0. See pdfjs/LICENSE and font and CMap notices in pdfjs/.\n' +
       'fflate 0.8.3, xmlchars 2.2.0 and Zod 4.6.7 use MIT. saxes 6.0.0 uses ISC. See notices here.\n' +
+      'smol-toml 1.9.1 uses BSD-3-Clause.\n' +
       'Optional external tools: python-hwpx 7.3.1 (Apache-2.0) and msdoc2docx 0.36.7 (MIT). These tools are installed separately.\n'
   );
   for (const name of ['doc.py', 'hwpx.py']) {
@@ -93,7 +95,27 @@ try {
   }
   await scanRuntime(output);
   if (testing) {
-    run(process.execPath, ['--test', '--test-concurrency=1', ...tests]);
+    // Each test file runs in its own process. None of them sees this account's folders or keys,
+    // so two runs at once do not meet. The optional Python worker setting is passed on.
+    const env = Object.fromEntries(
+      Object.entries(process.env).filter(
+        ([name]) => !/^(?:CITATION_REVIEW|MED_REF)_(?!PYTHON$)/iu.test(name)
+      )
+    );
+    const home = join(await realpath(stage), 'home');
+    for (const [name, folder] of Object.entries({
+      HOME: '',
+      USERPROFILE: '',
+      CODEX_HOME: '.codex',
+      XDG_CONFIG_HOME: '.config',
+      XDG_DATA_HOME: '.local/share',
+      APPDATA: 'AppData/Roaming',
+      LOCALAPPDATA: 'AppData/Local',
+    })) {
+      env[name] = join(home, folder);
+      await mkdir(env[name], { recursive: true });
+    }
+    run(process.execPath, ['--test', '--test-concurrency=4', ...tests], env);
   } else {
     const target = join(root, 'server');
     const previous = join(stage, 'previous');

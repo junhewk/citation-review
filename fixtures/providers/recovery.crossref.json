@@ -1,0 +1,66 @@
+{
+ "status": "ok",
+ "message-type": "work",
+ "message": {
+  "DOI": "10.1056/nejmoa2021436",
+  "type": "journal-article",
+  "title": [
+   "Dexamethasone in Hospitalized Patients with Covid-19"
+  ],
+  "subtitle": [],
+  "container-title": [
+   "New England Journal of Medicine"
+  ],
+  "short-container-title": [
+   "N Engl J Med"
+  ],
+  "publisher": "Massachusetts Medical Society",
+  "prefix": "10.1056",
+  "published": {
+   "date-parts": [
+    [
+     2021,
+     2,
+     25
+    ]
+   ]
+  },
+  "published-print": {
+   "date-parts": [
+    [
+     2021,
+     2,
+     25
+    ]
+   ]
+  },
+  "issued": {
+   "date-parts": [
+    [
+     2021,
+     2,
+     25
+    ]
+   ]
+  },
+  "author": [
+   {
+    "name": "The RECOVERY Collaborative Group",
+    "sequence": "first"
+   }
+  ],
+  "volume": "384",
+  "issue": "8",
+  "page": "693-704",
+  "language": "en",
+  "ISSN": [
+   "0028-4793",
+   "1533-4406"
+  ],
+  "resource": {
+   "primary": {
+    "URL": "http://www.nejm.org/doi/10.1056/NEJMoa2021436"
+   }
+  }
+ }
+}

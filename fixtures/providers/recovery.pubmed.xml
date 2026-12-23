@@ -1,0 +1,64 @@
+<PubmedArticleSet>
+ <PubmedArticle>
+  <MedlineCitation Status="MEDLINE" Owner="NLM" IndexingMethod="Manual">
+   <PMID Version="1">32678530</PMID>
+   <Article PubModel="Print-Electronic">
+    <Journal>
+     <ISSN IssnType="Electronic">1533-4406</ISSN>
+     <JournalIssue CitedMedium="Internet">
+      <Volume>384</Volume>
+      <Issue>8</Issue>
+      <PubDate>
+       <Year>2021</Year>
+       <Month>Feb</Month>
+       <Day>25</Day>
+      </PubDate>
+     </JournalIssue>
+     <Title>The New England journal of medicine</Title>
+     <ISOAbbreviation>N Engl J Med</ISOAbbreviation>
+    </Journal>
+    <ArticleTitle>Dexamethasone in Hospitalized Patients with Covid-19.</ArticleTitle>
+    <Pagination>
+     <StartPage>693</StartPage>
+     <EndPage>704</EndPage>
+     <MedlinePgn>693-704</MedlinePgn>
+    </Pagination>
+    <AuthorList CompleteYN="Y">
+     <Author ValidYN="Y">
+      <CollectiveName>RECOVERY Collaborative Group</CollectiveName>
+     </Author>
+     <Author ValidYN="Y">
+      <LastName>Horby</LastName>
+      <ForeName>Peter</ForeName>
+      <Initials>P</Initials>
+     </Author>
+     <Author ValidYN="Y">
+      <LastName>Lim</LastName>
+      <ForeName>Wei Shen</ForeName>
+      <Initials>WS</Initials>
+     </Author>
+    </AuthorList>
+    <Language>eng</Language>
+    <PublicationTypeList>
+     <PublicationType UI="D003160">Comparative Study</PublicationType>
+     <PublicationType UI="D016428">Journal Article</PublicationType>
+     <PublicationType UI="D016448">Multicenter Study</PublicationType>
+     <PublicationType UI="D016449">Randomized Controlled Trial</PublicationType>
+    </PublicationTypeList>
+    <ArticleDate DateType="Electronic">
+     <Year>2020</Year>
+     <Month>07</Month>
+     <Day>17</Day>
+    </ArticleDate>
+   </Article>
+   <CommentsCorrectionsList />
+  </MedlineCitation>
+  <PubmedData>
+   <ArticleIdList>
+    <ArticleId IdType="pubmed">32678530</ArticleId>
+    <ArticleId IdType="pmc">PMC7383595</ArticleId>
+    <ArticleId IdType="doi">10.1056/NEJMoa2021436</ArticleId>
+   </ArticleIdList>
+  </PubmedData>
+ </PubmedArticle>
+</PubmedArticleSet>

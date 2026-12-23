@@ -54,12 +54,12 @@ function inspect(data: Uint8Array) {
   ensure(
     parts['[Content_Types].xml'] && parts['word/document.xml'],
     'invalid_docx',
-    'Save a Word DOCX copy and select it.'
+    'This file is not a Word DOCX package.'
   );
   ensure(
     !Object.keys(parts).some((name) => /^_xmlsignatures\//iu.test(name) || /vbaProject\.bin$/iu.test(name)),
     'protected_docx_package',
-    'Use an unsigned DOCX copy without a macro project.'
+    'Signed or macro DOCX files cannot be rewritten.'
   );
   if (parts['word/settings.xml']) {
     const settings = xml(utf8(parts['word/settings.xml']));
@@ -69,7 +69,7 @@ function inspect(data: Uint8Array) {
           isWord(node, 'documentProtection') && /^(?:on|true|1)$/iu.test(attr(node, 'enforcement') ?? '')
       ),
       'protected_docx_package',
-      'Save an editable DOCX copy in Word.'
+      'This DOCX is protected against editing, so it was left as it is.'
     );
   }
   const included = new Set(['word/document.xml', 'word/footnotes.xml', 'word/endnotes.xml']);
@@ -178,7 +178,7 @@ export function applyDocx(data: Uint8Array, plan: EditPlan, edits: Edit[]) {
     ensure(
       selected.length && selected[0].start <= start && selected.at(-1)!.end >= end,
       'protected_document_range',
-      'Replace this citation in Word and rescan the document.'
+      'A citation is split over parts that cannot be rewritten safely, so no rewritten copy was made.'
     );
     for (const [i, piece] of selected.entries()) {
       const value = nodeValues.get(piece.node)?.text ?? piece.node.text;
@@ -194,7 +194,7 @@ export function applyDocx(data: Uint8Array, plan: EditPlan, edits: Edit[]) {
   for (const item of edits) patchText(base.paragraphs[item.paragraph], item.start, item.end, item.text);
   const main = base.parsed.get('word/document.xml')!;
   const body = [...descendants(main.root)].find((node) => isWord(node, 'body'));
-  ensure(body, 'invalid_docx', 'Save a fresh DOCX copy with a main document body.');
+  ensure(body, 'invalid_docx', 'This DOCX has no main document body.');
   const referenceSet = new Set(plan.bibliographyParagraphs);
   const existing = plan.bibliographyParagraphs.map((index) => base.paragraphs[index]);
   const heading = existing[0];
@@ -202,7 +202,7 @@ export function applyDocx(data: Uint8Array, plan: EditPlan, edits: Edit[]) {
     ensure(
       paragraph.kind === 'body' && paragraph.node.parent === body && paragraph.protected.length === 0,
       'protected_bibliography',
-      'Select a plain bibliography in the main Word document.'
+      'The reference list holds fields or sits outside the main text, so it cannot be rewritten.'
     );
     const content = plan.bibliography[index] ?? '';
     if (paragraph.text.length) patchText(paragraph, 0, paragraph.text.length, content);
@@ -210,7 +210,7 @@ export function applyDocx(data: Uint8Array, plan: EditPlan, edits: Edit[]) {
       ensure(
         !content,
         'protected_bibliography',
-        'Use plain nonempty paragraphs for the existing bibliography.'
+        'The reference list has empty entries, so it cannot be rewritten.'
       );
   }
   const additional = plan.bibliography.slice(Math.max(0, existing.length - 1));
@@ -221,7 +221,7 @@ export function applyDocx(data: Uint8Array, plan: EditPlan, edits: Edit[]) {
     ensure(
       !after || after.node.parent === body,
       'protected_bibliography',
-      'Move the bibliography to the document body.'
+      'The reference list is inside a table or box, so it cannot be rewritten.'
     );
     const sect = body.children.find((node) => isWord(node, 'sectPr'));
     const offset = after ? after.node.end : (sect?.start ?? body.closeStart);
@@ -300,7 +300,7 @@ export function applyDocx(data: Uint8Array, plan: EditPlan, edits: Edit[]) {
       ) &&
       JSON.stringify(output.counts) === JSON.stringify(base.counts),
     'docx_preservation_failed',
-    'Inspect the citation locations in Word and rescan.'
+    'The rewritten copy would have changed more than the citations, so it was discarded.'
   );
   for (const [index, paragraph] of base.paragraphs.entries()) {
     const previousRefIndex = plan.bibliographyParagraphs.indexOf(index);
@@ -314,7 +314,7 @@ export function applyDocx(data: Uint8Array, plan: EditPlan, edits: Edit[]) {
     ensure(
       output.paragraphs[index + (index >= insertionIndex ? inserted : 0)]?.text === expected,
       'docx_validation_failed',
-      'Open the source DOCX and check the reported citation and bibliography locations.'
+      'The rewritten copy did not read back as planned, so it was discarded.'
     );
   }
   const expectedBibliography = heading ? additional : additional.length ? ['References', ...additional] : [];
@@ -324,7 +324,7 @@ export function applyDocx(data: Uint8Array, plan: EditPlan, edits: Edit[]) {
       .map((item) => item.text)
       .join('\n') === expectedBibliography.join('\n'),
     'docx_bibliography_validation_failed',
-    'Check the intended bibliography structure in Word.'
+    'The rewritten reference list did not read back as planned, so the copy was discarded.'
   );
   return {
     data: result,

@@ -77,6 +77,31 @@ function author(name: string) {
   return [family, initials, ...rest].filter(Boolean).join(' ');
 }
 
+const initials = (given: string) =>
+  /^\p{Lu}{1,4}$/u.test(given)
+    ? given
+    : given
+        .split(/[\s.-]+/u)
+        .filter(Boolean)
+        .map((part) => part[0]!.toUpperCase())
+        .join('');
+
+/** Structured names need no guessing; display strings are the fallback. */
+function names(bib: Bib) {
+  if (!bib.contributors?.length) return bib.authors.map((name) => ({ entry: author(name), family: surnameOf(name) }));
+  return bib.contributors.map((person) => {
+    if ('literal' in person) return { entry: compact(person.literal), family: compact(person.literal) };
+    const family = [person.particle, person.family].filter(Boolean).join(' ');
+    return {
+      entry: [family, person.given ? initials(person.given) : '', person.suffix].filter(Boolean).join(' '),
+      family,
+    };
+  });
+}
+
+export const surnameOf = (name: string) =>
+  name.includes(',') ? name.split(',')[0]!.trim() : name.replace(/\s+[A-Z]{1,4}$/u, '').trim();
+
 function pageRange(value: string, rules: Rules) {
   if (!rules.expandPageRange) return value;
   return value.replace(/\b(\d{2,})[-\u2013](\d+)\b/gu, (raw: string, start: string, end: string) => {
@@ -85,9 +110,12 @@ function pageRange(value: string, rules: Rules) {
 }
 
 export function bibliographyEntry(bib: Bib, rules: Rules, number?: number) {
+  const all = names(bib);
   const people =
-    bib.authors.slice(0, rules.maxAuthors).map(author).join(', ') +
-    (bib.authors.length > rules.maxAuthors ? ', et al.' : '');
+    all
+      .slice(0, rules.maxAuthors)
+      .map((item) => item.entry)
+      .join(', ') + (all.length > rules.maxAuthors || bib.authorListComplete === false ? ', et al.' : '');
   const chunks: string[] = [];
   if (people) chunks.push(people.replace(/\.$/u, '') + '.');
   chunks.push(bib.title.replace(/[.!?]$/u, '') + '.');
@@ -110,12 +138,11 @@ export function bibliographyEntry(bib: Bib, rules: Rules, number?: number) {
 }
 
 export function authorYear(bib: Bib) {
-  const family = (authorName: string) =>
-    authorName.includes(',')
-      ? authorName.split(',')[0].trim()
-      : authorName.replace(/\s+[A-Z]{1,4}$/u, '').trim();
-  const names = bib.authors.map(family).filter(Boolean);
-  const lead = names.length > 2 ? names[0] + ' et al.' : names.join(' & ') || bib.publisher || bib.title;
+  const families = names(bib)
+    .map((item) => item.family)
+    .filter(Boolean);
+  const lead =
+    families.length > 2 ? families[0] + ' et al.' : families.join(' & ') || bib.publisher || bib.title;
   return clean(lead + ' ' + (bib.year || 'n.d.'));
 }
 

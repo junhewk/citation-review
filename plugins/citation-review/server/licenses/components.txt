@@ -1,0 +1,4 @@
+PDF.js 4.10.38: Apache-2.0. See pdfjs/LICENSE and font and CMap notices in pdfjs/.
+fflate 0.8.3, xmlchars 2.2.0 and Zod 4.6.7 use MIT. saxes 6.0.0 uses ISC. See notices here.
+smol-toml 1.9.1 uses BSD-3-Clause.
+Optional external tools: python-hwpx 7.3.1 (Apache-2.0) and msdoc2docx 0.36.7 (MIT). These tools are installed separately.

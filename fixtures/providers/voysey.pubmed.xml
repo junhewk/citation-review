@@ -1,0 +1,71 @@
+<PubmedArticleSet>
+ <PubmedArticle>
+  <MedlineCitation Status="MEDLINE" Owner="NLM" IndexingMethod="Manual">
+   <PMID Version="1">33306989</PMID>
+   <Article PubModel="Print-Electronic">
+    <Journal>
+     <ISSN IssnType="Electronic">1474-547X</ISSN>
+     <JournalIssue CitedMedium="Internet">
+      <Volume>397</Volume>
+      <Issue>10269</Issue>
+      <PubDate>
+       <Year>2021</Year>
+       <Month>Jan</Month>
+       <Day>09</Day>
+      </PubDate>
+     </JournalIssue>
+     <Title>Lancet (London, England)</Title>
+     <ISOAbbreviation>Lancet</ISOAbbreviation>
+    </Journal>
+    <ArticleTitle>Safety and efficacy of the ChAdOx1 nCoV-19 vaccine (AZD1222) against SARS-CoV-2: an interim analysis of four randomised controlled trials in Brazil, South Africa, and the UK.</ArticleTitle>
+    <Pagination>
+     <StartPage>99</StartPage>
+     <EndPage>111</EndPage>
+     <MedlinePgn>99-111</MedlinePgn>
+    </Pagination>
+    <AuthorList CompleteYN="Y">
+     <Author ValidYN="Y">
+      <LastName>Voysey</LastName>
+      <ForeName>Merryn</ForeName>
+      <Initials>M</Initials>
+     </Author>
+     <Author ValidYN="Y">
+      <LastName>Clemens</LastName>
+      <ForeName>Sue Ann Costa</ForeName>
+      <Initials>SAC</Initials>
+     </Author>
+     <Author ValidYN="Y">
+      <LastName>Madhi</LastName>
+      <ForeName>Shabir A</ForeName>
+      <Initials>SA</Initials>
+     </Author>
+    </AuthorList>
+    <Language>eng</Language>
+    <PublicationTypeList>
+     <PublicationType UI="D016428">Journal Article</PublicationType>
+     <PublicationType UI="D016449">Randomized Controlled Trial</PublicationType>
+     <PublicationType UI="D013485">Research Support, Non-U.S. Gov't</PublicationType>
+    </PublicationTypeList>
+    <ArticleDate DateType="Electronic">
+     <Year>2020</Year>
+     <Month>12</Month>
+     <Day>08</Day>
+    </ArticleDate>
+   </Article>
+   <CommentsCorrectionsList>
+    <CommentsCorrections RefType="ErratumIn">
+     <RefSource>Lancet. 2021 Jan 9;397(10269):98. doi: 10.1016/S0140-6736(20)32720-3.</RefSource>
+     <PMID Version="1">33422262</PMID>
+    </CommentsCorrections>
+   </CommentsCorrectionsList>
+  </MedlineCitation>
+  <PubmedData>
+   <ArticleIdList>
+    <ArticleId IdType="pubmed">33306989</ArticleId>
+    <ArticleId IdType="pmc">PMC7723445</ArticleId>
+    <ArticleId IdType="doi">10.1016/S0140-6736(20)32661-1</ArticleId>
+    <ArticleId IdType="pii">S0140-6736(20)32661-1</ArticleId>
+   </ArticleIdList>
+  </PubmedData>
+ </PubmedArticle>
+</PubmedArticleSet>

@@ -24,7 +24,7 @@ export class Extractor {
     return new Promise<PdfResult>((resolve, reject) => {
       const stop = () => finish(new Fault('job_interrupted', 'Resume the job from the last saved file.'));
       const timer = setTimeout(
-        () => finish(new Fault('pdf_timeout', 'Check the PDF and retry the file.')),
+        () => finish(new Fault('pdf_timeout', 'This PDF took too long to read and is left out.')),
         120000
       );
       const finish = (error?: unknown, result?: PdfResult) => {
@@ -37,7 +37,7 @@ export class Extractor {
       };
       signal?.addEventListener('abort', stop, { once: true });
       worker.once('message', ({ result, code }: { result?: PdfResult; code?: string }) => {
-        finish(new Fault(code ?? 'pdf_worker_failed', 'Check the PDF and retry the job.'), result);
+        finish(new Fault(code ?? 'pdf_worker_failed', 'This PDF could not be read and is left out.'), result);
       });
       worker.once('error', () => finish(new Fault('pdf_worker_failed', 'Run doctor and retry extraction.')));
       worker.once('exit', () =>

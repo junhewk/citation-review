@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { type Bib } from '../src/providers/catalog.js';
 import { RemoteSources } from '../src/providers/remote.js';
-import { Store, localPolicy } from '../src/storage/store.js';
+import { Store, defaultPolicy } from '../src/storage/store.js';
 import { temporary } from './synthetic.js';
 
 test('T12: only fetch a matching, public article PDF, never a supplement or an external link', async () => {
-  await temporary('med-ref-public-', async (home) => {
+  await temporary('citation-review-public-', async (home) => {
     const db = await Store.open(home, true);
     try {
       const bib: Bib = {
@@ -41,9 +41,11 @@ test('T12: only fetch a matching, public article PDF, never a supplement or an e
         if (request.pathname.endsWith('.json')) return Response.json(metadata);
         return new Response('%PDF-1.4');
       });
+      // With lookups turned off, nothing is fetched at all.
+      db.set('policy', { externalMetadata: false });
       assert.equal((await client.publicCopy(bib)).status, 'offline');
       assert.equal(paths.length, 0);
-      db.set('policy', { ...localPolicy, publicFullText: true });
+      db.set('policy', defaultPolicy);
       assert.equal((await client.publicCopy(bib)).status, 'abstract_only');
       metadata.pdf_url = 'https://example.invalid/other.pdf';
       assert.equal((await client.publicCopy(bib)).status, 'invalid_response');
@@ -63,7 +65,7 @@ test('T12: only fetch a matching, public article PDF, never a supplement or an e
 });
 
 test('T12: transient metadata failures respect Retry-After and never become a negative result', async () => {
-  await temporary('med-ref-blocked-', async (home) => {
+  await temporary('citation-review-blocked-', async (home) => {
     const db = await Store.open(home, true);
     try {
       let requests = 0;
@@ -72,9 +74,11 @@ test('T12: transient metadata failures respect Retry-After and never become a ne
         return new Response('Retry later', { status: 503, headers: { 'Retry-After': '120' } });
       });
       const input = { type: 'pmid' as const, value: '99000011' };
+      db.set('policy', { externalMetadata: false });
       assert.equal((await client.resolve(input))[0].status, 'offline');
       assert.equal(requests, 0);
-      db.set('policy', { ...localPolicy, externalMetadata: true });
+      // Lookups of identifiers in a manuscript are on unless turned off.
+      db.set('policy', defaultPolicy);
       for (let attempt = 0; attempt < 2; attempt++) {
         const [response] = await client.resolve(input);
         assert.equal(response.status, 'temporary_failure');
@@ -82,7 +86,7 @@ test('T12: transient metadata failures respect Retry-After and never become a ne
         assert.equal(response.records.length, 0);
       }
       assert.equal(requests, 1);
-      db.set('policy', localPolicy);
+      db.set('policy', { externalMetadata: false });
       assert.equal((await client.resolve(input))[0].status, 'offline');
       assert.equal(requests, 1);
     } finally {

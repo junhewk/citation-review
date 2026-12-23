@@ -54,7 +54,7 @@ export function xml(source: string, allowDoctype = false) {
     openStart = source.lastIndexOf('<', parser.position - tag.name.length);
   });
   parser.on('opentag', (tag) => {
-    ensure(stack.length < 256, 'xml_too_deep', 'Check the structure of the input document.');
+    ensure(stack.length < 256, 'xml_too_deep', 'The document is nested too deeply to read safely.');
     const parent = stack.at(-1)!;
     const node: XmlNode = {
       name: tag.name,
@@ -87,7 +87,7 @@ export function xml(source: string, allowDoctype = false) {
     parser.write(source).close();
   } catch (error) {
     if (error instanceof Fault) throw error;
-    throw new Fault('invalid_xml', 'Check the input format or save a fresh copy in its editor.');
+    throw new Fault('invalid_xml', 'The document holds XML that cannot be read.');
   }
   return root;
 }
@@ -134,17 +134,17 @@ export function archive(data: Uint8Array) {
             !name.startsWith('/') &&
             !name.split('/').includes('..'),
           'invalid_package',
-          'Save a new package from the document editor.'
+          'The document package is damaged or unusual and was not read.'
         );
         names.add(name);
         return true;
       },
     });
-    ensure(names.size > 0, 'invalid_package', 'Save a new package from the document editor.');
+    ensure(names.size > 0, 'invalid_package', 'The document package is damaged or unusual and was not read.');
     return content;
   } catch (error) {
     if (error instanceof Fault) throw error;
-    throw new Fault('invalid_package', 'Confirm this input is an open and readable document package.');
+    throw new Fault('invalid_package', 'This file is not a readable document package.');
   }
 }
 export function pack(parts: Record<string, Uint8Array>) {

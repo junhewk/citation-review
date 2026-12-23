@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { safeParse, type ZodType } from 'zod';
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 export const id = () => randomUUID();
 export const now = () => Date.now();
 export const sha = (bytes: Uint8Array | string) => createHash('sha256').update(bytes).digest('hex');
@@ -32,9 +32,21 @@ export function parse<T>(schema: ZodType<T>, input: unknown): T {
   ensure(result.success, 'invalid_input', 'Use the declared input schema.');
   return result.data;
 }
+/** The system refused a file or folder. It exists, so it is never reported as missing. */
+export function isRefused(error: unknown) {
+  const code = (error as NodeJS.ErrnoException | undefined)?.code;
+  return code === 'EPERM' || code === 'EACCES';
+}
+/** What to tell the user. macOS keeps programs out of some folders until they are allowed. */
+export function refusal(place = 'this folder') {
+  return process.platform === 'darwin'
+    ? `macOS blocked access to ${place}. Use a folder outside Documents, Desktop and Downloads (for example ~/Research), or allow access when macOS asks, then retry.`
+    : `The system blocked access to ${place}. Check its permissions or use another folder, then retry.`;
+}
 export function failure(error: unknown) {
   if (error instanceof Fault) return { code: error.code, recovery: error.recovery };
   const code = (error as NodeJS.ErrnoException | undefined)?.code;
+  if (isRefused(error)) return { code: 'permission_denied', recovery: refusal() };
   if (code === 'SQLITE_BUSY' || (error as { errcode?: number })?.errcode === 5) {
     return { code: 'database_busy', recovery: 'Retry after the other local operation finishes.' };
   }

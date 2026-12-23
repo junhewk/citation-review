@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
-  <title>med-ref</title>
-  <rect width="128" height="128" rx="28" fill="#13384C"/>
-  <path d="M24 21h68a10 10 0 0 1 10 10v68H34a10 10 0 0 1-10-10Z" fill="#7CDDC2"/>
-  <path d="M34 30h49a10 10 0 0 1 10 10v67H43a9 9 0 0 1-9-9Z" fill="#FCFBF6"/>
-  <path d="M47 49h31M47 61h19" stroke="#13384C" stroke-width="6" stroke-linecap="round"/>
-  <path d="M60 82l10 10 21-25" fill="none" stroke="#08765F" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>

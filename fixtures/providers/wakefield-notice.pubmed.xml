@@ -1,0 +1,45 @@
+<PubmedArticleSet>
+ <PubmedArticle>
+  <MedlineCitation Status="PubMed-not-MEDLINE" Owner="NLM">
+   <PMID Version="1">20137807</PMID>
+   <Article PubModel="Print">
+    <Journal>
+     <ISSN IssnType="Electronic">1474-547X</ISSN>
+     <JournalIssue CitedMedium="Internet">
+      <Volume>375</Volume>
+      <Issue>9713</Issue>
+      <PubDate>
+       <Year>2010</Year>
+       <Month>Feb</Month>
+       <Day>06</Day>
+      </PubDate>
+     </JournalIssue>
+     <Title>Lancet (London, England)</Title>
+     <ISOAbbreviation>Lancet</ISOAbbreviation>
+    </Journal>
+    <ArticleTitle>Retraction--Ileal-lymphoid-nodular hyperplasia, non-specific colitis, and pervasive developmental disorder in children.</ArticleTitle>
+    <Pagination>
+     <StartPage>445</StartPage>
+     <MedlinePgn>445</MedlinePgn>
+    </Pagination>
+    <Language>eng</Language>
+    <PublicationTypeList>
+     <PublicationType UI="D016440">Retraction Notice</PublicationType>
+    </PublicationTypeList>
+   </Article>
+   <CommentsCorrectionsList>
+    <CommentsCorrections RefType="RetractionOf">
+     <RefSource>Lancet. 1998 Feb 28;351(9103):637-41. doi: 10.1016/s0140-6736(97)11096-0.</RefSource>
+     <PMID Version="1">9500320</PMID>
+    </CommentsCorrections>
+   </CommentsCorrectionsList>
+  </MedlineCitation>
+  <PubmedData>
+   <ArticleIdList>
+    <ArticleId IdType="pubmed">20137807</ArticleId>
+    <ArticleId IdType="doi">10.1016/S0140-6736(10)60175-4</ArticleId>
+    <ArticleId IdType="pii">S0140-6736(10)60175-4</ArticleId>
+   </ArticleIdList>
+  </PubmedData>
+ </PubmedArticle>
+</PubmedArticleSet>

@@ -7,10 +7,11 @@ import { Documents } from '../src/documents/documents.js';
 import { editFingerprint, type Edit } from '../src/documents/types.js';
 import { parseExchange, writeExchange } from '../src/providers/exchange.js';
 import { Catalog, type SourceRecord } from '../src/providers/catalog.js';
+import { setting } from '../src/core/product.js';
 import { Store } from '../src/storage/store.js';
 import { temporary, folder } from './synthetic.js';
 
-const python = process.env.MED_REF_PYTHON;
+const python = setting('PYTHON');
 const practice = join(process.cwd(), 'practice');
 
 function identity({ bib }: SourceRecord) {
@@ -96,7 +97,7 @@ test('T13: parentheses in BibTeX prose and duplicate keys cannot hide identifier
     '@article(kim2025, title="Second (a)", abstract={3) z}, doi={10.0000/two})',
     'bib'
   );
-  await temporary('med-ref-citekeys-', async (home) => {
+  await temporary('citation-review-citekeys-', async (home) => {
     const db = await Store.open(home, true);
     try {
       const catalog = new Catalog(db);
@@ -127,7 +128,7 @@ test(
   'DOC conversion rejects flattened Word fields before storing a baseline',
   { skip: !python },
   async () => {
-    await temporary('med-ref-fields-', async (base) => {
+    await temporary('citation-review-fields-', async (base) => {
       const docs = new Documents(base, new URL('.', import.meta.url));
       const source = join(process.cwd(), 'fixtures', 'legacy', 'field.doc');
       await assert.rejects(docs.scan(source), { code: 'doc_fields_not_preserved' });
@@ -139,7 +140,7 @@ test(
 for (const input of ['md', 'docx', 'doc', 'hwpx', 'hwp']) {
   const skip = (input === 'doc' || input.startsWith('hwp')) && !python;
   test('T08/T09: apply, reopen and compare the eight markers in ' + input, { skip }, async () => {
-    await temporary('med-ref-formats-', async (base) => {
+    await temporary('citation-review-formats-', async (base) => {
       const work = await folder(base, '한글 경로 (실습)');
       const path = join(work, '원고.' + input);
       if (input === 'doc') {

@@ -1,0 +1,65 @@
+<PubmedArticleSet>
+ <PubmedArticle>
+  <MedlineCitation Status="MEDLINE" Owner="NLM" IndexingMethod="Manual">
+   <PMID Version="1">24476887</PMID>
+   <Article PubModel="Print">
+    <Journal>
+     <ISSN IssnType="Electronic">1476-4687</ISSN>
+     <JournalIssue CitedMedium="Internet">
+      <Volume>505</Volume>
+      <Issue>7485</Issue>
+      <PubDate>
+       <Year>2014</Year>
+       <Month>Jan</Month>
+       <Day>30</Day>
+      </PubDate>
+     </JournalIssue>
+     <Title>Nature</Title>
+     <ISOAbbreviation>Nature</ISOAbbreviation>
+    </Journal>
+    <ArticleTitle>Stimulus-triggered fate conversion of somatic cells into pluripotency.</ArticleTitle>
+    <Pagination>
+     <StartPage>641</StartPage>
+     <EndPage>647</EndPage>
+     <MedlinePgn>641-7</MedlinePgn>
+    </Pagination>
+    <AuthorList CompleteYN="Y">
+     <Author ValidYN="Y">
+      <LastName>Obokata</LastName>
+      <ForeName>Haruko</ForeName>
+      <Initials>H</Initials>
+     </Author>
+     <Author ValidYN="Y">
+      <LastName>Wakayama</LastName>
+      <ForeName>Teruhiko</ForeName>
+      <Initials>T</Initials>
+     </Author>
+     <Author ValidYN="Y">
+      <LastName>Sasai</LastName>
+      <ForeName>Yoshiki</ForeName>
+      <Initials>Y</Initials>
+     </Author>
+    </AuthorList>
+    <Language>eng</Language>
+    <PublicationTypeList>
+     <PublicationType UI="D016428">Journal Article</PublicationType>
+     <PublicationType UI="D013485">Research Support, Non-U.S. Gov't</PublicationType>
+     <PublicationType UI="D016441">Retracted Publication</PublicationType>
+    </PublicationTypeList>
+   </Article>
+   <CommentsCorrectionsList>
+    <CommentsCorrections RefType="RetractionIn">
+     <RefSource>Nature. 2014 Jul 3;511(7507):112. doi: 10.1038/nature13598.</RefSource>
+     <PMID Version="1">24990753</PMID>
+    </CommentsCorrections>
+   </CommentsCorrectionsList>
+  </MedlineCitation>
+  <PubmedData>
+   <ArticleIdList>
+    <ArticleId IdType="pubmed">24476887</ArticleId>
+    <ArticleId IdType="doi">10.1038/nature12968</ArticleId>
+    <ArticleId IdType="pii">nature12968</ArticleId>
+   </ArticleIdList>
+  </PubmedData>
+ </PubmedArticle>
+</PubmedArticleSet>

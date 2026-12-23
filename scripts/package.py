@@ -11,7 +11,7 @@ import zipfile
 from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[1]
-PLUGIN = ROOT / "plugins/med-ref"
+PLUGIN = ROOT / "plugins/citation-review"
 MARKET = Path(".agents/plugins/marketplace.json")
 DIST = ROOT / "dist"
 FORBIDDEN = frozenset(map(chr, (
@@ -74,7 +74,7 @@ def inspect_file(name, raw):
         check_text(name, json.dumps(json.loads(text), ensure_ascii=False))
     if name.endswith("SKILL.md"):
         header = text.split("---\n")
-        if len(header) < 3 or header[0] or not header[1].startswith("name: med-ref\ndescription: "):
+        if len(header) < 3 or header[0] or not header[1].startswith("name: citation-review\ndescription: "):
             raise ValueError(f"Invalid skill metadata in {name}")
 
 
@@ -96,7 +96,7 @@ def copy_tree(source, target):
         copy_checked(path, target / path.relative_to(source))
 
 
-def archive(folder, output, required, *, binary_hashes=None):
+def archive(folder, output, required, *, binary_hashes=None, executable_paths=None):
     with zipfile.ZipFile(output, "w") as bundle:
         for path in sorted(folder.rglob("*")):
             if not path.is_file():
@@ -105,7 +105,7 @@ def archive(folder, output, required, *, binary_hashes=None):
             info = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
             info.create_system = 3
-            info.external_attr = 0o100644 << 16
+            info.external_attr = (0o100755 if executable_paths and name in executable_paths else 0o100644) << 16
             bundle.writestr(info, path.read_bytes())
     with zipfile.ZipFile(output) as bundle:
         missing = set(required) - set(bundle.namelist())
@@ -123,27 +123,31 @@ def archive(folder, output, required, *, binary_hashes=None):
 
 def manifests():
     version = read_json(ROOT / "package.json")["version"]
-    plugin = read_json(PLUGIN / "plugin.json")
-    mcp = read_json(PLUGIN / "mcp.json")
+    plugin = read_json(PLUGIN / ".codex-plugin/plugin.json")
+    mcp = read_json(PLUGIN / ".codex-plugin/mcp.json")
     claude = read_json(ROOT / "packaging/manifest.json")
     market = read_json(ROOT / MARKET)["plugins"][0]
     if not re.fullmatch(r"\d+\.\d+\.\d+", version):
         raise ValueError("Use a semantic release version")
-    if any(data["name"] != "med-ref" or data["version"] != version for data in (plugin, claude)):
+    if any(data["name"] != "citation-review" or data["version"] != version for data in (plugin, claude)):
         raise ValueError("Server and plugin versions differ")
-    if market["source"]["path"] != "./plugins/med-ref" or market["name"] != plugin["name"]:
+    if market["source"]["path"] != "./plugins/citation-review" or market["name"] != plugin["name"]:
         raise ValueError("Incorrect marketplace source")
-    ui = plugin["extensions"]["com.openai"]["interface"]
+    ui = plugin["interface"]
     if len(ui["shortDescription"]) > 30 or ui["category"] != market["category"]:
         raise ValueError("Invalid marketplace metadata")
-    if mcp["mcpServers"]["med-ref"]["args"] != ["${PLUGIN_ROOT}/server/index.mjs"]:
+    # Codex reads a root plugin.json instead of .codex-plugin/ when both exist. The root format
+    # has no env_vars or startup timeout, so it cannot run the ChatGPT setup.
+    if (PLUGIN / "plugin.json").exists() or (PLUGIN / "mcp.json").exists():
+        raise ValueError("Keep the plugin manifests only in .codex-plugin/")
+    entry = "server/index.mjs"
+    servers = mcp["mcpServers"]
+    if (any(server["cwd"] != "." for server in servers.values())
+            or servers["citation-review"]["args"] != [entry]
+            or servers["citation-review-update"]["args"] != [entry, "service-update"]):
         raise ValueError("Check ChatGPT entry point")
     if claude["server"]["mcp_config"]["args"] != ["${__dirname}/server/index.mjs"]:
         raise ValueError("Check Claude entry point")
-    legacy = {k: v for k, v in plugin.items() if k not in ("$schema", "extensions")}
-    legacy.update(interface=ui, skills="./skills/", mcpServers="./.codex-plugin/mcp.json")
-    write_json(PLUGIN / ".codex-plugin/plugin.json", legacy)
-    write_json(PLUGIN / ".codex-plugin/mcp.json", {"mcpServers": mcp["mcpServers"]})
     return version
 
 
@@ -152,30 +156,29 @@ def main():
     if not (ROOT / "server/index.mjs").is_file() or not (ROOT / "server/index.mjs").stat().st_size:
         raise RuntimeError("Run npm run build before packaging")
     DIST.mkdir(exist_ok=True)
-    prefix = "med-ref-" + version
+    prefix = "citation-review-" + version
     runtime = ["server/index.mjs", "server/workers/pdf.mjs", "server/workers/hwpx.py", "server/workers/doc.py",
                "server/pdfjs/legacy/build/pdf.worker.mjs", "server/pdfjs/legacy/build/pdf.mjs",
                "server/licenses/saxes.txt", "docs/install-ko.md", "practice/student.docx",
                "practice/library/D.pdf", "practice/expected.ris"]
-    main_files = runtime + ["plugin.json", "mcp.json", ".codex-plugin/plugin.json",
-                           "assets/med-ref.svg", "skills/med-ref/SKILL.md"]
+    main_files = runtime + [".codex-plugin/plugin.json", ".codex-plugin/mcp.json",
+                           "assets/citation-review.svg", "skills/citation-review/SKILL.md"]
     with tempfile.TemporaryDirectory(dir=DIST) as temp:
         stage = Path(temp)
         marketplace = stage / "marketplace"
-        plugin = marketplace / "plugins/med-ref"
+        plugin = marketplace / "plugins/citation-review"
         extension = stage / "claude"
         copy_checked(ROOT / MARKET, marketplace / MARKET)
-        for name in ("plugin.json", "mcp.json", ".codex-plugin/plugin.json",
-                     ".codex-plugin/mcp.json", "assets/med-ref.svg"):
+        for name in (".codex-plugin/plugin.json", ".codex-plugin/mcp.json", "assets/citation-review.svg"):
             copy_checked(PLUGIN / name, plugin / name)
-        copy_tree(ROOT / "skills/med-ref", plugin / "skills/med-ref")
+        copy_tree(ROOT / "skills/citation-review", plugin / "skills/citation-review")
         copy_tree(ROOT / "server", plugin / "server")
         for name in PRACTICE:
             copy_checked(ROOT / "practice" / name, plugin / "practice" / name)
         for name in DOCS:
             copy_checked(ROOT / "docs" / name, plugin / "docs" / name)
         guide = (ROOT / "docs/install-ko.md").read_text(encoding="utf-8")
-        guide = re.sub(r"\]\((?!https?://|#)", "](plugins/med-ref/docs/", guide)
+        guide = re.sub(r"\]\((?!https?://|#)", "](plugins/citation-review/docs/", guide)
         (marketplace / "README.md").write_bytes(guide.encode())
         copy_checked(ROOT / "packaging/configure.py", marketplace / "configure.py")
         copy_checked(ROOT / "packaging/requirements-hwpx.txt", marketplace / "requirements-hwpx.txt")
@@ -186,7 +189,7 @@ def main():
 
         packages = [
             (marketplace, prefix + "-marketplace.zip",
-             [MARKET.as_posix()] + ["plugins/med-ref/" + name for name in main_files]),
+             [MARKET.as_posix()] + ["plugins/citation-review/" + name for name in main_files]),
             (plugin, prefix + "-plugin.zip", main_files),
             (extension, prefix + ".mcpb", runtime + ["manifest.json"]),
             (stage / "practice", prefix + "-practice.zip", PRACTICE + ("practice-ko.md",)),

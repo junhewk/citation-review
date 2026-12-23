@@ -3,6 +3,7 @@ import { readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
 import { Engine } from '../src/core/engine.js';
+import { reference } from '../src/providers/catalog.js';
 import { pdfDoiMentions } from '../src/providers/doi.js';
 import { analyze } from '../src/verification/manuscript.js';
 import { directoryLink, folder, pdf, temporary } from './synthetic.js';
@@ -10,7 +11,7 @@ import { directoryLink, folder, pdf, temporary } from './synthetic.js';
 const assets = new URL('.', import.meta.url);
 
 test('T03 and T04: move, replacement, offline root and symlink boundaries', async () => {
-  await temporary('med-ref-move-', async (temp) => {
+  await temporary('citation-review-move-', async (temp) => {
     const root = await folder(temp, '한글 PDF (합성)');
     const outside = await folder(temp, 'outside');
     const initial = pdf(
@@ -63,7 +64,7 @@ test('T03 and T04: move, replacement, offline root and symlink boundaries', asyn
 });
 
 test('T05: wrapped titles corroborate identifiers, while scans and inconsistent titles require review', async () => {
-  await temporary('med-ref-identity-', async (temp) => {
+  await temporary('citation-review-identity-', async (temp) => {
     const root = await folder(temp, 'pdf');
     const witness = ['Kim J', '2025', 'DOI 10.0000/test.wrapped', 'PMID 77777'];
     await writeFile(
@@ -116,7 +117,8 @@ test('T05: wrapped titles corroborate identifiers, while scans and inconsistent 
       const [link] = engine.catalog.activeLinks(version.id);
       assert.equal(engine.catalog.activeLinks(version.id).length, 1);
       assert.equal(engine.index.paths(link.hash)[0].name, 'wrapped.pdf');
-      engine.localLink(version.id, link.hash, 1, 2);
+      // A link a person chose in an earlier release keeps its pages.
+      engine.store.tx(() => engine.catalog.attach(version.id, link.hash, 1, 2, 'human'));
       engine.catalog.save(
         { bib: version.bib, edition: 'published', events: [], key: 'reimport' },
         'crossref'
@@ -130,7 +132,7 @@ test('T05: wrapped titles corroborate identifiers, while scans and inconsistent 
 });
 
 test('publisher RIS and wrapped self-citations match in either import order without guessing', async () => {
-  await temporary('med-ref-publisher-', async (temp) => {
+  await temporary('citation-review-publisher-', async (temp) => {
     const root = await folder(temp, 'pdf');
     const records = join(temp, 'publisher.ris');
     const first = 'An observational reporting checklist';
@@ -204,7 +206,7 @@ test('every physical break inside a DOI preserves the full identifier as a candi
 });
 
 test('a complete header DOI followed by prose can identify a PDF without imported records', async () => {
-  await temporary('med-ref-doi-only-', async (root) => {
+  await temporary('citation-review-doi-only-', async (root) => {
     const folderName = await folder(root, 'papers');
     const engine = await Engine.open(assets, { home: join(root, 'db'), create: true });
     try {
@@ -230,7 +232,7 @@ test('a complete header DOI followed by prose can identify a PDF without importe
 });
 
 test('DOI line breaks resolve only against complete catalog identifiers in either import order', async () => {
-  await temporary('med-ref-doi-', async (base) => {
+  await temporary('citation-review-doi-', async (base) => {
     const root = await folder(base, 'papers');
     const title = 'A synthetic observational study';
     const a = '10.1016/j.jdent.2020.103456';
@@ -294,7 +296,7 @@ test('DOI line breaks resolve only against complete catalog identifiers in eithe
 });
 
 test('T07: numeric ranges, author-year a/b and duplicate note names stay distinct', async () => {
-  await temporary('med-ref-markers-', async (temp) => {
+  await temporary('citation-review-markers-', async (temp) => {
     const engine = await Engine.open(assets, { home: join(temp, 'db'), create: true });
     try {
       for (const [name, expected] of [
@@ -318,8 +320,10 @@ test('T07: numeric ranges, author-year a/b and duplicate note names stay distinc
         await engine.importReferences(await engine.localGrant('note', path));
         names.push(path);
       }
-      const ambiguous = await engine.resolveReference({ type: 'note', value: 'ISO Synthetic' });
-      assert.equal(ambiguous.versions.length, 2);
+      const ambiguous = engine.catalog
+        .find(reference('note', 'ISO Synthetic')!)
+        .map((version) => engine.referenceLabel(version.id));
+      assert.equal(ambiguous.length, 2);
       assert.ok(names.every((path) => !JSON.stringify(ambiguous).includes(path)));
     } finally {
       await engine.close();

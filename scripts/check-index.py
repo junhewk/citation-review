@@ -9,8 +9,13 @@ import tempfile
 
 root = Path(__file__).resolve().parents[1]
 node = shutil.which("node")
-second_node = os.environ.get("MED_REF_SECOND_NODE", node)
-runtime = Path(os.environ.get("MED_REF_CHECK_RUNTIME", root / "server"))
+def setting(name, default):
+    # MED_REF_* names from earlier versions are still read.
+    return os.environ.get("CITATION_REVIEW_" + name) or os.environ.get("MED_REF_" + name) or default
+
+
+second_node = setting("SECOND_NODE", node)
+runtime = Path(setting("CHECK_RUNTIME", root / "server"))
 build = """
 import { build } from "esbuild";
 await build({ entryPoints: ["scripts/index-check.ts"], platform: "node",
@@ -27,7 +32,7 @@ def run(stage, folder, mode, executable):
 
 
 def main():
-    with tempfile.TemporaryDirectory(prefix="med-ref-check-") as directory:
+    with tempfile.TemporaryDirectory(prefix="citation-review-check-") as directory:
         stage = Path(directory).resolve()
         subprocess.run([
             node, "--input-type=module", "-e", build, str(stage / "check.mjs"),

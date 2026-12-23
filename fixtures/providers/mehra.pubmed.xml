@@ -1,0 +1,75 @@
+<PubmedArticleSet>
+ <PubmedArticle>
+  <MedlineCitation Status="PubMed-not-MEDLINE" Owner="NLM">
+   <PMID Version="1">32450107</PMID>
+   <Article PubModel="Print-Electronic">
+    <Journal>
+     <ISSN IssnType="Electronic">1474-547X</ISSN>
+     <JournalIssue CitedMedium="Internet">
+      <PubDate>
+       <Year>2020</Year>
+       <Month>May</Month>
+       <Day>22</Day>
+      </PubDate>
+     </JournalIssue>
+     <Title>Lancet (London, England)</Title>
+     <ISOAbbreviation>Lancet</ISOAbbreviation>
+    </Journal>
+    <ArticleTitle>RETRACTED: Hydroxychloroquine or chloroquine with or without a macrolide for treatment of COVID-19: a multinational registry analysis.</ArticleTitle>
+    <AuthorList CompleteYN="Y">
+     <Author ValidYN="Y">
+      <LastName>Mehra</LastName>
+      <ForeName>Mandeep R</ForeName>
+      <Initials>MR</Initials>
+     </Author>
+     <Author ValidYN="Y">
+      <LastName>Desai</LastName>
+      <ForeName>Sapan S</ForeName>
+      <Initials>SS</Initials>
+     </Author>
+     <Author ValidYN="Y">
+      <LastName>Ruschitzka</LastName>
+      <ForeName>Frank</ForeName>
+      <Initials>F</Initials>
+     </Author>
+    </AuthorList>
+    <Language>eng</Language>
+    <PublicationTypeList>
+     <PublicationType UI="D016428">Journal Article</PublicationType>
+     <PublicationType UI="D016441">Retracted Publication</PublicationType>
+    </PublicationTypeList>
+    <ArticleDate DateType="Electronic">
+     <Year>2020</Year>
+     <Month>05</Month>
+     <Day>22</Day>
+    </ArticleDate>
+   </Article>
+   <CommentsCorrectionsList>
+    <CommentsCorrections RefType="ErratumIn">
+     <RefSource>Lancet. 2020 May 30:S0140-6736(20)31249-6. doi: 10.1016/S0140-6736(20)31249-6.</RefSource>
+     <PMID Version="1">32485145</PMID>
+    </CommentsCorrections>
+    <CommentsCorrections RefType="ExpressionOfConcernIn">
+     <RefSource>Lancet. 2020 Jun 13;395(10240):e102. doi: 10.1016/S0140-6736(20)31290-3.</RefSource>
+     <PMID Version="1">32504543</PMID>
+    </CommentsCorrections>
+    <CommentsCorrections RefType="RetractionIn">
+     <RefSource>Lancet. 2020 Jun 13;395(10240):1820. doi: 10.1016/S0140-6736(20)31324-6.</RefSource>
+     <PMID Version="1">32511943</PMID>
+    </CommentsCorrections>
+    <CommentsCorrections RefType="RetractionIn">
+     <RefSource>Lancet. 2020 Jul 18;396(10245):e2-e3. doi: 10.1016/S0140-6736(20)31528-2.</RefSource>
+     <PMID Version="1">32653079</PMID>
+    </CommentsCorrections>
+   </CommentsCorrectionsList>
+  </MedlineCitation>
+  <PubmedData>
+   <ArticleIdList>
+    <ArticleId IdType="pubmed">32450107</ArticleId>
+    <ArticleId IdType="pmc">PMC7255293</ArticleId>
+    <ArticleId IdType="doi">10.1016/S0140-6736(20)31180-6</ArticleId>
+    <ArticleId IdType="pii">S0140-6736(20)31180-6</ArticleId>
+   </ArticleIdList>
+  </PubmedData>
+ </PubmedArticle>
+</PubmedArticleSet>

@@ -1,0 +1,78 @@
+<PubmedArticleSet>
+ <PubmedArticle>
+  <MedlineCitation Status="MEDLINE" Owner="NLM" IndexingMethod="Manual">
+   <PMID Version="1">23432189</PMID>
+   <Article PubModel="Print-Electronic">
+    <Journal>
+     <ISSN IssnType="Electronic">1533-4406</ISSN>
+     <JournalIssue CitedMedium="Internet">
+      <Volume>368</Volume>
+      <Issue>14</Issue>
+      <PubDate>
+       <Year>2013</Year>
+       <Month>Apr</Month>
+       <Day>04</Day>
+      </PubDate>
+     </JournalIssue>
+     <Title>The New England journal of medicine</Title>
+     <ISOAbbreviation>N Engl J Med</ISOAbbreviation>
+    </Journal>
+    <ArticleTitle>Primary prevention of cardiovascular disease with a Mediterranean diet.</ArticleTitle>
+    <Pagination>
+     <StartPage>1279</StartPage>
+     <EndPage>1290</EndPage>
+     <MedlinePgn>1279-90</MedlinePgn>
+    </Pagination>
+    <AuthorList CompleteYN="Y">
+     <Author ValidYN="Y">
+      <LastName>Estruch</LastName>
+      <ForeName>Ramón</ForeName>
+      <Initials>R</Initials>
+     </Author>
+     <Author ValidYN="Y">
+      <LastName>Ros</LastName>
+      <ForeName>Emilio</ForeName>
+      <Initials>E</Initials>
+     </Author>
+     <Author ValidYN="Y">
+      <LastName>Salas-Salvadó</LastName>
+      <ForeName>Jordi</ForeName>
+      <Initials>J</Initials>
+     </Author>
+    </AuthorList>
+    <Language>eng</Language>
+    <PublicationTypeList>
+     <PublicationType UI="D016428">Journal Article</PublicationType>
+     <PublicationType UI="D016448">Multicenter Study</PublicationType>
+     <PublicationType UI="D016449">Randomized Controlled Trial</PublicationType>
+     <PublicationType UI="D013485">Research Support, Non-U.S. Gov't</PublicationType>
+     <PublicationType UI="D016441">Retracted Publication</PublicationType>
+    </PublicationTypeList>
+    <ArticleDate DateType="Electronic">
+     <Year>2013</Year>
+     <Month>02</Month>
+     <Day>25</Day>
+    </ArticleDate>
+   </Article>
+   <CommentsCorrectionsList>
+    <CommentsCorrections RefType="ErratumIn">
+     <RefSource>N Engl J Med. 2014 Feb 27;370(9):886</RefSource>
+    </CommentsCorrections>
+    <CommentsCorrections RefType="RepublishedIn">
+     <RefSource>N Engl J Med. 2018 Jun 21;378(25):e34. doi: 10.1056/NEJMoa1800389.</RefSource>
+     <PMID Version="1">29897866</PMID>
+    </CommentsCorrections>
+    <CommentsCorrections RefType="RetractionIn">
+     <RefSource>N Engl J Med. 2018 Jun 21;378(25):2441-2442. doi: 10.1056/NEJMc1806491.</RefSource>
+     <PMID Version="1">29897867</PMID>
+    </CommentsCorrections>
+   </CommentsCorrectionsList>
+  </MedlineCitation>
+  <PubmedData>
+   <ArticleIdList>
+    <ArticleId IdType="pubmed">23432189</ArticleId>
+    <ArticleId IdType="doi">10.1056/NEJMoa1200303</ArticleId>
+   </ArticleIdList>
+  </PubmedData>
+ </PubmedArticle>
+</PubmedArticleSet>

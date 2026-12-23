@@ -4,10 +4,11 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { Engine } from '../src/core/engine.js';
 import { sha } from '../src/core/common.js';
+import { exportRun, record, review } from '../src/core/review.js';
 import type { SourceRecord, Reference } from '../src/providers/catalog.js';
 import type { LiteratureSources } from '../src/providers/remote.js';
 import { parseExchange } from '../src/providers/exchange.js';
-import type { Assessment, ReviewInput } from '../src/verification/audit.js';
+import { parseFacts } from '../src/verification/audit.js';
 import { folder, pdf, temporary } from './synthetic.js';
 
 const assets = new URL('.', import.meta.url);
@@ -29,16 +30,15 @@ type Fixture = {
     distinct_cited_works: number;
     issues: Record<string, string>;
     verified_physical_page: Record<string, number>;
-    can_export_as_approved: boolean;
   };
 };
 
-test('section 10 fixture, mocked assessments, claims and editions on rerun, and verified export', async () => {
-  await temporary('med-ref-eight-', async (temp) => {
+test('section 10 fixture: agent judgments, carried claims and editions on rerun, and safe export', async () => {
+  await temporary('citation-review-eight-', async (temp) => {
     const fixture = JSON.parse(await readFile('fixtures/eight-markers-three-issues.json', 'utf8')) as Fixture;
     assert.equal(fixture.network, 'mock_only');
-    const root = await folder(temp, '합성 Library');
-    const destination = await folder(temp, 'output');
+    const root = await folder(temp, 'library');
+    await folder(temp, 'output');
     const manuscript = join(temp, 'working.md');
     const note = join(temp, 'ISO 3950.md');
     const records = new Map<string, SourceRecord>();
@@ -121,151 +121,156 @@ test('section 10 fixture, mocked assessments, claims and editions on rerun, and 
     globalThis.fetch = async () => {
       throw new Error('Network disabled for section 10');
     };
-    const engine = await Engine.open(assets, { home: join(temp, 'db'), create: true, sources: mock });
+    const engine = await Engine.open(assets, {
+      home: join(temp, '.citation-review'),
+      create: true,
+      sources: mock,
+      projectDir: temp,
+    });
     try {
-      engine.localPolicy({ externalMetadata: true, publicFullText: true, modelEvidence: true });
       await writeFile(note, '# ISO 3950\n\nyear: 2016\nkind: standard\nbibliography_only: true\n');
-      await engine.importReferences(await engine.localGrant('note', note));
-      const outputId = await engine.localGrant('output', destination);
-      const rootInfo = engine.index.register(await engine.localGrant('library', root));
-      const indexed = await engine.jobs.wait(rootInfo.job_id);
-      assert.equal(indexed.state, 'complete', indexed.error ?? '');
-      assert.equal(JSON.parse(indexed.summary).extracted, 5);
-      const manuscriptGrant = await writeFile(
-        manuscript,
-        fixture.citations.map((item) => item.text).join('\n\n') + '\n'
-      ).then(() => engine.localGrant('manuscript', manuscript));
-      const original = await readFile(manuscript);
-      const style = await engine.prepareStyle({ preset: 'journal_of_oral_science_2026_06' });
-      const scanned = await engine.scanManuscript(manuscriptGrant);
-      const audit = async (projectId: string) => {
-        const started = engine.audits.start(projectId, {
-          styleId: style.style_id,
-          external: true,
-          publicFullText: true,
-        });
-        const job = await engine.jobs.wait(started.job_id);
-        assert.equal(job.state, 'complete', job.error ?? '');
-        return started.audit_id;
-      };
-      const first = await audit(scanned.project_id);
-      const report = (auditId: string) => engine.audits.view(auditId, 0, 30, true);
-      const assess = (
-        citationId: string,
-        work: Work,
-        status: Assessment['status'] = 'supports',
-        issue?: Assessment['issue']
-      ) =>
-        engine.audits.propose(citationId, {
-          reason: 'Synthetic assessment queued by the test',
-          status,
-          issue,
-          evidence: [{ quote: work.text, page: work.page, section: 'results' }],
-        });
-      const initial = report(first);
-      assert.deepEqual(initial.preview_numbers, fixture.expected.preview_numbers);
-      assert.equal(initial.distinct_cited_works, fixture.expected.distinct_cited_works);
-      for (const [i, citation] of fixture.citations.entries()) {
-        const work = fixture.works[citation.work];
-        if (i === 2) assess(initial.checks[i].citation_id, work, 'partial', 'causal_overstatement');
-        else if (work.page && initial.checks[i].availability === 'full_text')
-          assess(initial.checks[i].citation_id, work);
-      }
-      const checked = report(first);
-      const issues = Object.fromEntries(
-        checked.checks.filter((row) => row.issue).map((row) => ['c' + row.position, row.issue])
+      let text = fixture.citations.map((item) => item.text).join('\n\n') + '\n';
+      await writeFile(manuscript, text);
+      const start = () =>
+        review(engine, {
+          manuscript: 'working.md',
+          pdf_dir: 'library',
+          references: ['ISO 3950.md'],
+          style: 'jos',
+        }) as Promise<any>;
+      const first = await start();
+      assert.equal(first.total, 8, JSON.stringify(first));
+      // c4 is a standard listed from its note: it needs no judgment and is not unresolved.
+      assert.deepEqual(
+        first.items.map((item: any) => item.c),
+        [1, 2, 3, 6, 7, 8]
       );
-      assert.deepEqual(issues, fixture.expected.issues);
-      assert.equal(checked.checks[5].assessment?.quotes[0].page, fixture.expected.verified_physical_page.c6);
-      assert.ok(
-        checked.checks[6].relation_graph?.some((node) =>
-          node.events.some((event) => event.kind === 'corrected_by')
-        )
+      assert.deepEqual(
+        first.unresolved.map((item: unknown[]) => item.slice(0, 2)),
+        [[5, 'full_text_missing']]
       );
-      assert.equal((await engine.reviewStatus(first)).approved, fixture.expected.can_export_as_approved);
-      await assert.rejects(engine.export(first, outputId, 'manuscript', ['ris']), {
-        code: 'human_approval_required',
+      assert.equal(first.items.find((item: any) => item.c === 7).note, 'retracted_version');
+      const judge = (run: any, c: number, work: Work, verdict = 'supports', more: object = {}) =>
+        record(engine, {
+          run: run.run,
+          rev: run.rev,
+          items: [
+            { c, verdict: verdict as 'supports', reason: 'Synthetic judgment', quotes: [{ page: work.page, quote: work.text }], ...more },
+          ],
+        });
+      const saved = await record(engine, {
+        run: first.run,
+        rev: first.rev,
+        items: [1, 2, 3, 6, 7, 8].map((c) => {
+          const work = fixture.works[fixture.citations[c - 1]!.work]!;
+          return {
+            c,
+            verdict: c === 3 ? ('partial' as const) : ('supports' as const),
+            issues: c === 3 ? ['causal_overstatement' as const] : undefined,
+            reason: 'Synthetic judgment',
+            quotes: [{ page: work.page, quote: work.text }],
+          };
+        }),
       });
-      const c1: ReviewInput = { citationId: checked.checks[0].citation_id, action: 'approve', reason: '' };
-      await engine.audits.review(
-        first,
-        engine.audits.fingerprint(first),
-        'Synthetic reviewer',
-        [c1],
-        false,
-        false
-      );
+      assert.equal(saved.saved, 6);
+      assert.equal(saved.unverified, undefined);
+      const firstAudit = engine.store.one<{ audit_id: string }>(
+        'SELECT audit_id FROM snapshots WHERE run=?',
+        first.run
+      )!.audit_id;
+      const facts = (auditId: string) => engine.audits.citations(auditId).map(parseFacts);
+      assert.equal(new Set(engine.audits.citations(firstAudit).map((row) => row.version_id)).size, 6);
+      assert.equal(facts(firstAudit)[4]!.issue, fixture.expected.issues.c5);
+      assert.equal(facts(firstAudit)[6]!.issue, fixture.expected.issues.c7);
+      const judgmentOf = (auditId: string, c: number) =>
+        engine.judgments.latest(engine.audits.citations(auditId)[c - 1]!.id);
+      assert.equal(judgmentOf(firstAudit, 3)!.issues, JSON.stringify([fixture.expected.issues.c3]));
+      assert.equal(judgmentOf(firstAudit, 6)!.spans[0]!.page, fixture.expected.verified_physical_page.c6);
+
+      const exported = (await exportRun(engine, { run: first.run, rev: saved.rev })) as any;
+      assert.equal(exported.numbering, 'renumbered', JSON.stringify(exported));
+      assert.deepEqual(exported.unresolved, [[7, 'retracted_version']]);
+      const markers = async (result: any) => {
+        const file = result.files.find((value: string) => value.endsWith('.md'));
+        const copy = await readFile(join(temp, file), 'utf8');
+        return copy
+          .split('\n')
+          .filter((line) => /[가-힣]/u.test(line) && !line.startsWith('['))
+          .map((line) => line.match(/\[[^\]]+\]\s*$/u)?.[0]);
+      };
+      // Settled citations are numbered in order; the retracted one stays as written.
+      assert.deepEqual(await markers(exported), ['[1]', '[2]', '[1]', '[3]', '[4]', '[5]', '[PMID 99000005]', '[2]']);
+      assert.equal(sha(await readFile(manuscript)), sha(text), 'the original is untouched');
+
       const corrected = fixture.citations.map((item) => ({ ...item }));
       corrected[2].text = '연구에서 A와 B의 연관성이 관찰되었다. [DOI ' + fixture.works.A.doi + ']';
-      await writeFile(manuscript, corrected.map((item) => item.text).join('\n\n') + '\n');
-      await engine.scanManuscript(manuscriptGrant, scanned.project_id);
-      const second = await audit(scanned.project_id);
-      const rerun = report(second);
-      assert.equal(rerun.checks[0].decision?.carried, true);
-      assert.equal(rerun.checks[2].recheck, 'changed');
-      assert.equal(rerun.checks[2].assessment, null);
-      assess(rerun.checks[2].citation_id, fixture.works.A);
-      await writeFile(join(root, 'C.pdf'), syntheticPdf('C', fixture.works.C));
-      const added = await engine.jobs.wait(engine.index.refresh(rootInfo.root_id));
-      assert.equal(JSON.parse(added.summary).extracted, 1);
-      const third = await audit(scanned.project_id);
-      const acquired = report(third);
-      assert.equal(acquired.checks[4].availability, 'full_text');
-      assert.equal(acquired.checks[4].last_page, 5);
-      assert.equal(acquired.checks[6].issue, 'retracted_version');
-      assess(acquired.checks[4].citation_id, fixture.works.C);
-      corrected[6].text = '재출판본의 추정치는 1.1이었다. [PMID ' + fixture.works.E2.pmid + ']';
-      const current = corrected.map((item) => item.text).join('\n\n') + '\n';
-      await writeFile(manuscript, current);
-      await engine.scanManuscript(manuscriptGrant, scanned.project_id);
-      const fourth = await audit(scanned.project_id);
-      const final = report(fourth);
-      assert.notEqual(final.checks[6].version_id, checked.checks[6].version_id);
-      assert.ok(final.checks[6].publication_events.includes('corrected_by'));
-      assess(final.checks[6].citation_id, fixture.works.E2);
-      const decisions = report(fourth)
-        .checks.filter((row) => !row.decision)
-        .map((row) => ({ citationId: row.citation_id, action: 'approve' as const, reason: '' }));
-      await engine.audits.review(
-        fourth,
-        engine.audits.fingerprint(fourth),
-        'Synthetic reviewer',
-        decisions,
-        true,
-        true
+      text = corrected.map((item) => item.text).join('\n\n') + '\n';
+      await writeFile(manuscript, text);
+      const second = await start();
+      assert.equal(second.kept, 5, JSON.stringify(second));
+      assert.deepEqual(
+        second.items.map((item: any) => item.c),
+        [3]
       );
-      assert.equal((await engine.reviewStatus(fourth)).approved, true);
-      const exported = await engine.export(fourth, outputId, 'manuscript', ['ris', 'bib']);
-      assert.equal(exported.state, 'exported');
-      assert.equal(sha(await readFile(manuscript)), sha(current));
-      assert.notEqual(sha(original), sha(current));
-      const ris = exported.files.find((file) => file.format === 'ris')!;
-      const recordsOut = parseExchange(await readFile(join(destination, ris.file), 'utf8'), 'ris').records;
+      await judge(second, 3, fixture.works.A);
+
+      await writeFile(join(root, 'C.pdf'), syntheticPdf('C', fixture.works.C));
+      const third = await start();
+      assert.deepEqual(
+        third.items.map((item: any) => item.c),
+        [5]
+      );
+      assert.equal(third.unresolved, undefined);
+      await judge(third, 5, fixture.works.C);
+
+      corrected[6].text = '재출판본의 추정치는 1.1이었다. [PMID ' + fixture.works.E2.pmid + ']';
+      text = corrected.map((item) => item.text).join('\n\n') + '\n';
+      await writeFile(manuscript, text);
+      const fourth = await start();
+      // Sentence 8 opens the paragraph after the changed one, so it is judged again as well.
+      assert.deepEqual(
+        fourth.items.map((item: any) => item.c),
+        [7, 8]
+      );
+      // The republished edition carries its correction notice.
+      assert.ok(fourth.refs[0][2].includes('corrected_by'), JSON.stringify(fourth.refs));
+      const seventh = await judge(fourth, 7, fixture.works.E2);
+      const done = await judge({ run: fourth.run, rev: seventh.rev }, 8, fixture.works.B);
+      assert.equal(done.open, 0);
+      const final = (await exportRun(engine, { run: fourth.run, rev: done.rev, formats: ['manuscript', 'ris', 'bib'] })) as any;
+      assert.equal(final.unresolved, undefined, JSON.stringify(final));
+      assert.equal(sha(await readFile(manuscript)), sha(text));
+      const ris = final.files.find((file: string) => file.endsWith('.ris'));
+      const recordsOut = parseExchange(await readFile(join(temp, ris), 'utf8'), 'ris').records;
       assert.deepEqual(
         recordsOut.map((item) => item.bib.identifiers.find((ref) => ref.type === 'pmid')?.value ?? 'ISO'),
         ['A', 'B', 'ISO', 'C', 'D', 'E2'].map((name) => fixture.works[name].pmid ?? 'ISO')
       );
-      assert.equal(engine.audits.history(scanned.project_id, 0, 20).audits.length, 4);
-      assert.equal(engine.audits.view(first, 0, 30, true).checks[6].issue, 'retracted_version');
+      const project = engine.audits.audit(firstAudit).project_id;
+      assert.equal(engine.audits.history(project, 0, 20).audits.length, 4);
+      assert.equal(facts(firstAudit)[6]!.issue, 'retracted_version');
+
       const parked = join(temp, 'offline-a.pdf');
       await rename(join(root, 'A.pdf'), parked);
-      assert.equal((await engine.reviewStatus(fourth)).approval_preserved, true);
-      await assert.rejects(engine.export(fourth, outputId, 'references', ['ris']), {
-        code: 'pdf_unavailable',
-      });
+      await assert.rejects(exportRun(engine, { run: fourth.run, rev: done.rev }), { code: 'pdf_unavailable' });
       await rename(parked, join(root, 'A.pdf'));
-      assert.equal((await engine.reviewStatus(fourth)).approved, true);
+      // The same request returns the files already written.
+      assert.deepEqual(await exportRun(engine, { run: fourth.run, rev: done.rev, formats: ['manuscript', 'ris', 'bib'] }), final);
+
       await writeFile(join(root, 'Extra.pdf'), syntheticPdf('Extra', extra));
-      await writeFile(
-        manuscript,
-        '색인에는 17건의 사건이 기록되었다. [PMID ' + extra.pmid + ']\n\n' + current
+      text = '색인에는 17건의 사건이 기록되었다. [PMID ' + extra.pmid + ']\n\n' + text;
+      await writeFile(manuscript, text);
+      const fifth = await start();
+      // The new paragraph, and the sentence that now follows it.
+      assert.equal(fifth.kept, 6, JSON.stringify(fifth));
+      assert.deepEqual(
+        fifth.items.map((item: any) => item.c),
+        [1, 2]
       );
-      await engine.scanManuscript(manuscriptGrant, scanned.project_id);
-      const fifth = await audit(scanned.project_id);
-      const appended = report(fifth);
-      assert.deepEqual(appended.preview_numbers, [1, 2, 3, 2, 4, 5, 6, 7, 3]);
-      assert.equal(appended.checks[0].recheck, 'new');
-      assert.ok(appended.checks.slice(1).every((row) => row.recheck === 'retained'));
+      const added = await judge(fifth, 1, extra);
+      const appended = await judge({ run: fifth.run, rev: added.rev }, 2, fixture.works.A);
+      const last = (await exportRun(engine, { run: fifth.run, rev: appended.rev })) as any;
+      assert.deepEqual(await markers(last), ['[1]', '[2]', '[3]', '[2]', '[4]', '[5]', '[6]', '[7]', '[3]']);
       assert.ok(requests.some((ref) => ref.value === fixture.works.C.pmid));
     } finally {
       globalThis.fetch = net;

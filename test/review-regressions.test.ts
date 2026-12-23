@@ -3,8 +3,10 @@ import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
 import { Engine } from '../src/core/engine.js';
+import { record } from '../src/core/review.js';
 import { scanMarkdown } from '../src/documents/markdown.js';
 import { type DocumentScan } from '../src/documents/types.js';
+import { parseFacts } from '../src/verification/audit.js';
 import { analyze } from '../src/verification/manuscript.js';
 import { folder, pdf, temporary } from './synthetic.js';
 
@@ -70,7 +72,7 @@ test('T06: keep short coordinated subjects and ignore a preceding sentence marke
 });
 
 test('a second queued audit accounts for changed PDF roots and new bibliography records', async () => {
-  await temporary('med-ref-audit-inputs-', async (base) => {
+  await temporary('citation-review-audit-inputs-', async (base) => {
     const engine = await Engine.open(new URL('.', import.meta.url), { home: join(base, 'db'), create: true });
     try {
       const late = await folder(base, 'late');
@@ -108,7 +110,7 @@ test('a second queued audit accounts for changed PDF roots and new bibliography 
       importPaper();
       assert.equal(start().audit_id, third.audit_id);
       assert.equal((await engine.jobs.wait(third.job_id)).state, 'complete');
-      assert.equal(engine.audits.view(third.audit_id, 0, 1).checks[0].availability, 'full_text');
+      assert.equal(parseFacts(engine.audits.citations(third.audit_id)[0]!).availability, 'full_text');
     } finally {
       await engine.close();
     }
@@ -116,7 +118,7 @@ test('a second queued audit accounts for changed PDF roots and new bibliography 
 });
 
 test('T05/T10/T14: corroborate a late DOI, ignore document commands and reject a replaced PDF', async () => {
-  await temporary('med-ref-sources-', async (root) => {
+  await temporary('citation-review-sources-', async (root) => {
     const home = join(root, 'data');
     const library = await folder(root, 'library');
     const output = await folder(root, 'out');
@@ -141,6 +143,7 @@ test('T05/T10/T14: corroborate a late DOI, ignore document commands and reject a
     await writeFile(rules, instruction);
     const app = await Engine.open(new URL('.', import.meta.url), { home, create: true });
     try {
+      app.setLookups(false);
       const version = app.catalog.save(
         {
           bib: {
@@ -169,46 +172,26 @@ test('T05/T10/T14: corroborate a late DOI, ignore document commands and reject a
       });
       const task = app.audits.start(scan.project_id);
       assert.equal((await app.jobs.wait(task.job_id)).state, 'complete');
-      assert.deepEqual(app.policy(), {
-        externalMetadata: false,
-        publicFullText: false,
-        modelEvidence: false,
-      });
+      // Text in the manuscript and PDFs changes neither settings nor where files go.
+      assert.deepEqual(app.policy(), { externalMetadata: false });
       assert.deepEqual(
-        app
-          .projectStatus()
-          .grants.filter((g) => g.role === 'output')
-          .map((g) => g.grant_id),
+        app.store.all<{ id: string }>("SELECT id FROM grants WHERE role='output' AND active=1").map((row) => row.id),
         [outputId]
       );
       const audit = task.audit_id;
-      const [row] = app.audits.citations(audit);
-      const check = (quote: string) =>
-        app.audits.review(
-          audit,
-          app.audits.fingerprint(audit),
-          'test',
-          [
-            {
-              citationId: row.id,
-              action: 'approve',
-              reason: 'Synthetic table value verified',
-              assessment: {
-                status: 'supports',
-                reason: 'Table 1',
-                evidence: [{ page: 3, quote, section: 'table_figure' }],
-              },
-            },
-          ],
-          true,
-          true
-        );
-      await assert.rejects(check('Sample size 39.'), { code: 'quote_span_mismatch' });
-      await check('Sample size 38.');
-      assert.ok((await app.reviewStatus(audit)).approved);
+      const run = app.audits.snapshot(audit)!.run;
+      const check = (quote: string, section?: 'table_figure') =>
+        record(app, {
+          run,
+          rev: app.audits.snapshot(audit)!.generation,
+          items: [{ c: 1, verdict: 'supports', reason: 'Table 1', quotes: [{ page: 3, quote, section }] }],
+        });
+      await assert.rejects(check('Sample size 39.'), { code: 'quote_not_found' });
+      assert.equal((await check('Sample size 38.')).saved, 1);
+      assert.equal(app.judgments.latest(app.audits.citations(audit)[0]!.id)!.spans[0]!.verification, 'text_verified');
       await writeFile(path, pdf(title, header, 3, 'Table 1. Sample size 39.'));
-      await assert.rejects(app.export(audit, outputId, 'manuscript', ['ris']), { code: 'pdf_changed' });
-      assert.equal((await app.reviewStatus(audit)).approved, false);
+      await assert.rejects(app.export(audit, outputId, ['manuscript', 'ris']), { code: 'pdf_changed' });
+      await assert.rejects(check('Sample size 39.'), { code: 'pdf_changed' });
     } finally {
       await app.close();
     }

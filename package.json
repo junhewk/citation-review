@@ -1,6 +1,6 @@
 {
-  "name": "med-ref",
-  "version": "0.2.0",
+  "name": "citation-review",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "Local manuscript and reference verification for desktop research workflows",
@@ -17,6 +17,7 @@
     "fflate": "0.8.3",
     "pdfjs-dist": "4.10.38",
     "saxes": "6.0.0",
+    "smol-toml": "1.9.1",
     "zod": "4.6.7"
   },
   "devDependencies": {

@@ -5,38 +5,41 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { Engine } from '../src/core/engine.js';
-import { wait } from '../src/core/common.js';
+import { VERSION, wait } from '../src/core/common.js';
 import { bytes, pack } from '../src/documents/xml.js';
-import { LocalUI } from '../src/local/review-ui.js';
 import type { Bib } from '../src/providers/catalog.js';
 import { bibliographyEntry, dispositionFor, oralScience } from '../src/verification/style.js';
-import { directoryLink, folder, pdf, temporary } from './synthetic.js';
+import { directoryLink, folder, offline, pdf, temporary } from './synthetic.js';
 
 const assets = new URL('.', import.meta.url);
 const entry = fileURLToPath(new URL('index.mjs', assets));
 
 class Client {
-  readonly child: ChildProcessWithoutNullStreams;
+  private child!: ChildProcessWithoutNullStreams;
   private sequence = 0;
   private readonly pending = new Map<
     number,
     { resolve: (value: any) => void; reject: (error: Error) => void }
   >();
-  private readonly exited: Promise<void>;
+  private exited!: Promise<void>;
   private stderr = '';
   private stdoutFailure: Error | undefined;
 
-  private workspace?: string;
-  private readActions: string[] = [];
+  constructor(private readonly cwd: string) {}
 
-  constructor(cwd: string) {
-    this.child = spawn(process.execPath, [entry], {
+  private async spawn() {
+    const cwd = this.cwd;
+    this.child = spawn(process.execPath, [...(await offline(cwd)), entry], {
       cwd,
       env: {
         ...process.env,
+        HOME: join(cwd, 'home'),
+        USERPROFILE: join(cwd, 'home'),
+        CODEX_HOME: join(cwd, 'codex'),
+        CITATION_REVIEW_CONFIG_DIR: join(cwd, 'config'),
         MED_REF_HOME: join(cwd, 'legacy-ignored'),
-        MED_REF_PYTHON: '$' + '{user_config.python}',
+        CITATION_REVIEW_PYTHON: '$' + '{user_config.python}',
+        MED_REF_PYTHON: '',
       },
       stdio: 'pipe',
     });
@@ -73,6 +76,7 @@ class Client {
   }
 
   async connect() {
+    await this.spawn();
     const response = await this.request('initialize', {
       protocolVersion: '2025-11-25',
       capabilities: {},
@@ -80,22 +84,12 @@ class Client {
     });
     assert.equal(response.protocolVersion, '2025-11-25');
     this.child.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
-    const result = await this.request('tools/list');
-    this.readActions = result.tools.find(
-      (item: { name: string }) => item.name === 'read'
-    ).inputSchema.properties.action.enum;
-    return result;
+    return this.request('tools/list');
   }
 
-  async call(name: string, input: object = {}) {
-    const direct = ['open_project', 'doctor', 'read', 'run'].includes(name);
-    const method = direct ? name : this.readActions.includes(name) ? 'read' : 'run';
-    const parameters = direct ? input : { action: name, args: input };
-    const args = name === 'open_project' ? input : { workspace: this.workspace, ...parameters };
-    const response = await this.request('tools/call', { name: method, arguments: args });
-    const result = JSON.parse(response.content[0].text);
-    if (name === 'open_project' && result.workspace) this.workspace = result.workspace;
-    return result;
+  async call(name: string, input: object) {
+    const response = await this.request('tools/call', { name, arguments: input });
+    return JSON.parse(response.content[0].text);
   }
 
   async close(force = false) {
@@ -120,58 +114,62 @@ async function until<T>(work: () => Promise<T>, ready: (value: T) => boolean, ti
   assert.fail('Timed out waiting for the expected synthetic state');
 }
 
-test('explicit project handles isolate concurrent calls and reject paths outside the workspace', async () => {
-  await temporary('med-ref-projects-', async (base) => {
+const word = (paragraph: string) =>
+  pack({
+    '[Content_Types].xml': bytes('<Types/>'),
+    'word/document.xml': bytes(
+      '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+        '<w:body>' + paragraph + '</w:body></w:document>'
+    ),
+  });
+
+test('tools keep projects apart and reject paths outside them', async () => {
+  await temporary('citation-review-projects-', async (base) => {
     const left = await folder(base, 'left');
     const right = await folder(base, 'right');
     const linked = await folder(base, 'linked');
     await writeFile(join(left, 'draft.md'), 'A claim [PMID 12345678].');
+    await writeFile(join(right, 'draft.md'), 'Another claim [PMID 12345679].');
     await directoryLink(left, join(right, 'link'));
-    await directoryLink(left, join(linked, '.med-ref'));
+    await directoryLink(left, join(linked, '.citation-review'));
     const client = new Client(base);
     try {
       await client.connect();
-      assert.equal((await client.call('open_project', { project_dir: '.' })).code, 'absolute_path_required');
-      assert.equal((await client.call('open_project', { project_dir: linked })).code, 'invalid_data_home');
+      const review = (project_dir: string, manuscript = 'draft.md') =>
+        client.call('review', { project_dir, manuscript });
+      assert.equal((await review('.')).code, 'absolute_path_required');
+      assert.equal((await review(linked)).code, 'invalid_data_home');
       await assert.rejects(readFile(join(left, 'library.sqlite3')), { code: 'ENOENT' });
-      const first = await client.call('open_project', { project_dir: left });
-      const second = await client.call('open_project', { project_dir: right });
-      const getStatus = (workspace: string) =>
-        client.call('read', { workspace, action: 'project_status', args: {} });
-      const [a, b] = await Promise.all([getStatus(first.workspace), getStatus(second.workspace)]);
-      assert.notEqual(a.library_id, b.library_id);
-      for (const path of ['../left/draft.md', 'link/draft.md', '.med-ref/library.sqlite3']) {
-        assert.equal((await client.call('scan_manuscript', { path })).code, 'outside_project');
-      }
-      const input = { workspace: first.workspace, action: 'scan_manuscript', args: { path: 'draft.md' } };
-      assert.equal((await client.call('read', input)).code, 'invalid_action');
-      assert.equal((await client.call('run', input)).markers, 1);
-      assert.equal((await getStatus(first.workspace)).grants.length, 1);
-      assert.equal((await getStatus(second.workspace)).grants.length, 0);
-      assert.equal((await getStatus('unknown')).code, 'project_required');
+      const [a, b] = await Promise.all([review(left), review(right)]);
+      assert.notEqual(a.run, b.run);
+      // Lookups fail here, so the identifiers stay unresolved and are reported.
+      assert.deepEqual(a.unresolved, [[1, 'reference_unresolved', 'pmid:12345678']]);
+      assert.deepEqual(b.unresolved, [[1, 'reference_unresolved', 'pmid:12345679']]);
+      for (const path of ['../left/draft.md', 'link/draft.md', '.citation-review/library.sqlite3'])
+        assert.equal((await review(right, path)).code, 'outside_project');
+      const status = await client.call('manage', { action: 'status', run: a.run });
+      assert.equal(status.manuscript, 'draft.md');
+      assert.equal(status.total, 1);
+      assert.equal((await client.call('evidence', { run: 'unknownrunid', items: [{ c: 1 }] })).code, 'run_unknown');
+      assert.equal((await client.call('manage', { action: 'status' })).code, 'missing_field');
+      assert.match((await client.call('manage', { action: 'download', run: a.run })).recovery, /needs c/u);
+      assert.match((await client.call('record', { run: a.run, rev: 0 })).recovery, /items/u);
+      // A linked data folder is never opened, so there is no project there to manage.
+      assert.equal((await client.call('manage', { action: 'status', project_dir: linked })).code, 'project_required');
     } finally {
       await client.close();
     }
   });
 });
 
-test('Cowork reads validate project IDs and compact checks preserve protected publication warnings', async () => {
-  await temporary('med-ref-cowork-', async (base) => {
+test('protected Word fields are never rewritten and publication notices are kept', async () => {
+  await temporary('citation-review-fields-', async (base) => {
     const client = new Client(base);
     try {
-      const manuscript = 'draft.docx';
-      const path = join(base, manuscript);
-      const word = (pmid: string) =>
-        pack({
-          '[Content_Types].xml': bytes('<Types/>'),
-          'word/document.xml': bytes(
-            '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
-              '<w:body><w:p><w:fldSimple w:instr="CITATION"><w:r><w:t>[PMID ' +
-              pmid +
-              ']</w:t></w:r></w:fldSimple></w:p></w:body></w:document>'
-          ),
-        });
-      await writeFile(path, word('555'));
+      const path = join(base, 'draft.docx');
+      const field = (pmid: string) =>
+        word('<w:p><w:fldSimple w:instr="CITATION"><w:r><w:t>[PMID ' + pmid + ']</w:t></w:r></w:fldSimple></w:p>');
+      await writeFile(path, field('555'));
       await writeFile(
         join(base, 'notice.json'),
         JSON.stringify([
@@ -182,30 +180,34 @@ test('Cowork reads validate project IDs and compact checks preserve protected pu
         ])
       );
       await client.connect();
-      await client.call('open_project', { project_dir: base });
-      const input = { manuscript, references: ['notice.json'], request_id: 'unchanged' };
-      const report = await client.call('audit', input);
-      assert.equal(report.state, 'needs_review');
-      assert.equal(report.publication_status_unchecked, 1);
-      assert.equal(report.groups[0].issue, 'protected_location');
-      assert.deepEqual(report.groups[0].publication_events, ['retracted_by']);
-      const { audit_id, project_id } = report;
-      assert.deepEqual(await client.call('audit', input), report);
-      assert.deepEqual((await client.call('list_indexed_pdfs', { project_id })).files, []);
-      assert.equal((await client.call('get_review_status', { audit_id, project_id })).approved, false);
+      const input = { project_dir: base, manuscript: 'draft.docx', references: ['notice.json'] };
+      const report = await client.call('review', input);
+      assert.equal(report.total, 1, JSON.stringify(report));
+      assert.match(report.unresolved[0][1], /protected_location.*retracted_by/u);
+      const judged = await client.call('record', {
+        run: report.run,
+        rev: report.rev,
+        items: [{ c: 1, verdict: 'uncertain', reason: 'No PDF.' }],
+      });
+      assert.equal(judged.saved, 1, JSON.stringify(judged));
+      // The lookup failed, so the next review tries again and keeps the judgment.
+      const retried = await client.call('review', input);
+      assert.equal(retried.kept, 1, JSON.stringify(retried));
+      const current = { run: retried.run, rev: retried.rev };
+      const exported = await client.call('export', current);
+      assert.equal(exported.numbering, 'unchanged', JSON.stringify(exported));
+      assert.deepEqual(exported.unresolved, [[1, 'protected_location']]);
+      // Nothing was renumbered, so the copy is the manuscript byte for byte.
+      const copy = exported.files.find((file: string) => file.endsWith('.docx'));
+      assert.deepEqual(await readFile(join(base, copy)), await readFile(path));
+      const saved = JSON.parse(await readFile(join(base, exported.report), 'utf8'));
+      assert.deepEqual(saved.claims[0].publication, ['retracted_by']);
+      await writeFile(path, field('557'));
       assert.equal(
-        (await client.call('get_review_status', { audit_id, project_id: audit_id })).code,
-        'project_mismatch'
+        (await client.call('record', { ...current, items: [{ c: 1, verdict: 'uncertain', reason: 'x' }] })).code,
+        'manuscript_changed'
       );
-      assert.equal(
-        (await client.call('list_indexed_pdfs', { project_id: audit_id })).code,
-        'unknown_project'
-      );
-      const next = await client.call('next_check', { audit_id });
-      const detail = await client.call('review_report', { audit_id, detail: true });
-      assert.deepEqual(next.groups[0].citation_ids, [detail.checks[0].citation_id]);
-      await writeFile(path, word('557'));
-      assert.equal((await client.call('audit', input)).code, 'manuscript_changed');
+      assert.equal((await client.call('export', current)).code, 'manuscript_changed');
     } finally {
       await client.close();
     }
@@ -213,7 +215,7 @@ test('Cowork reads validate project IDs and compact checks preserve protected pu
 });
 
 test('a renamed PDF directory can be retired without deleting the underlying files', async () => {
-  await temporary('med-ref-retire-', async (base) => {
+  await temporary('citation-review-retire-', async (base) => {
     const client = new Client(base);
     try {
       const library = await folder(base, 'initial');
@@ -221,18 +223,18 @@ test('a renamed PDF directory can be retired without deleting the underlying fil
       await writeFile(join(library, 'article.pdf'), paper);
       await writeFile(join(base, 'study.md'), 'Claim [PMID 110].');
       await client.connect();
-      await client.call('open_project', { project_dir: base });
-      const input = { manuscript: 'study.md' };
-      const first = await client.call('audit', { ...input, pdf_dir: 'initial' });
-      const { roots } = await client.call('project_status');
+      const input = { project_dir: base, manuscript: 'study.md' };
+      const first = await client.call('review', { ...input, pdf_dir: 'initial' });
+      assert.equal(first.refs[0][1], 'initial/article.pdf', JSON.stringify(first));
       await rename(library, join(base, 'moved'));
-      const second = await client.call('audit', { ...input, pdf_dir: 'moved' });
-      assert.equal(second.index_incomplete, true);
-      assert.equal((await client.call('forget_library', { root_id: roots[0].root_id })).next, 'start_audit');
-      const last = await client.call('audit', input);
-      assert.equal(last.project_id, first.project_id);
-      assert.equal(last.index_incomplete, undefined);
-      assert.equal(last.groups[0].availability, 'full_text');
+      const second = await client.call('review', { ...input, pdf_dir: 'moved' });
+      assert.equal(second.refs[0][1], 'moved/article.pdf', JSON.stringify(second));
+      const forgot = await client.call('manage', { action: 'forget', project_dir: base, path: 'initial' });
+      assert.deepEqual(forgot.forgot, ['library']);
+      const status = await client.call('manage', { action: 'status', project_dir: base });
+      assert.deepEqual(status.libraries, [['moved', 'ready']]);
+      const last = await client.call('review', input);
+      assert.equal(last.open, 1);
       assert.deepEqual(await readFile(join(base, 'moved', 'article.pdf')), paper);
     } finally {
       await client.close();
@@ -244,8 +246,8 @@ test(
   'T01 and T12: stdio processes reopen a project, recover a killed job and keep local data private',
   { timeout: 60000 },
   async () => {
-    await temporary('med-ref-stdio-', async (base) => {
-      const home = join(base, '.med-ref');
+    await temporary('citation-review-stdio-', async (base) => {
+      const home = join(base, '.citation-review');
       const root = await folder(base, 'private synthetic input');
       for (let index = 0; index < 24; index++)
         await writeFile(
@@ -260,7 +262,7 @@ test(
       const detached = new Client(base);
       try {
         await detached.connect();
-        assert.equal((await detached.call('doctor')).initialized, false);
+        assert.equal((await detached.call('manage', { action: 'doctor' })).version, VERSION);
         await assert.rejects(readFile(join(home, 'library.sqlite3')), { code: 'ENOENT' });
         await assert.rejects(readFile(join(base, 'legacy-ignored', 'library.sqlite3')), { code: 'ENOENT' });
       } finally {
@@ -269,63 +271,35 @@ test(
       const first = new Client(base);
       const second = new Client(base);
       let killed = false;
-      let jobId: string;
       try {
         const a = await first.connect();
         const b = await second.connect();
         const names = a.tools.map((item: { name: string }) => item.name);
-        assert.deepEqual(
-          names,
-          b.tools.map((item: { name: string }) => item.name)
-        );
-        assert.ok(!names.some((name: string) => /^approve|read_file$/u.test(name)));
-        assert.deepEqual(names, ['doctor', 'open_project', 'read', 'run']);
-        assert.doesNotMatch(JSON.stringify(a), /setup|approve_review|read_file/);
-        await first.call('open_project', { project_dir: base });
-        await second.call('open_project', { project_dir: base });
-        const doctors = await Promise.all([first.call('doctor'), second.call('doctor')]);
-        assert.equal(doctors[0].library_id, doctors[1].library_id);
-        assert.equal(doctors[0].fts5, true);
-        assert.equal(doctors[0].formats.hwpx.code, 'python_worker_unconfigured');
-        const indexed = await first.call('register_library', {
-          path: 'private synthetic input',
-          request_id: 'same-request',
-        });
-        jobId = indexed.job_id;
-        const replay = await second.call('register_library', {
-          path: 'private synthetic input',
-          request_id: 'same-request',
-        });
-        assert.equal(replay.job_id, jobId);
+        assert.deepEqual(names, b.tools.map((item: { name: string }) => item.name));
+        assert.deepEqual(names, ['review', 'evidence', 'record', 'export', 'manage']);
+        assert.doesNotMatch(JSON.stringify(a), /approve|setup|read_file/u);
+        const add = { action: 'add', project_dir: base, path: 'private synthetic input' };
+        const indexing = first.call('manage', add).catch(() => null);
         await until(
-          () => second.call('job_status', { job_id: jobId }),
-          (value) => {
-            return (
-              value.state === 'running' &&
-              value.files.some(
-                (group: { state: string; count: number }) => group.state === 'ready' && group.count > 0
-              )
-            );
-          }
+          async () => second.call('manage', { action: 'job', project_dir: base }),
+          (value) => value.jobs?.some((job: unknown[]) => job[1] === 'running' && (job[2] as number) > 0)
         );
         await first.close(true);
         killed = true;
+        await indexing;
         // Recovery waits for the 12-second lease, then indexes the remaining files.
-        const finished = await until(
-          () => second.call('job_status', { job_id: jobId }),
-          (value) => value.state === 'complete',
-          35000
-        );
-        assert.equal(finished.attempts, 2);
-        assert.equal(finished.summary.extracted, 24);
-        const result = await second.call('resolve_reference', { reference: { type: 'pmid', value: '224' } });
-        assert.equal(result.versions.length, 0);
-        const found = await second.call('resolve_reference', { reference: { type: 'pmid', value: '223' } });
-        assert.equal(found.versions[0].pdf_count, 1);
-        assert.equal(found.versions[0].title, undefined);
-        const denied = await second.call('register_library', { path: root });
+        const added = await second.call('manage', add);
+        assert.deepEqual(added.libraries, [['private synthetic input', 'ready']], JSON.stringify(added));
+        const doctor = await second.call('manage', { action: 'doctor', project_dir: base });
+        assert.equal(doctor.fts5, true);
+        assert.equal(doctor.formats.hwpx.code, 'python_worker_unconfigured');
+        const missing = await second.call('manage', { action: 'resolve', project_dir: base, value: 'PMID:224' });
+        assert.deepEqual(missing.versions, []);
+        const found = await second.call('manage', { action: 'resolve', project_dir: base, value: 'PMID:223' });
+        assert.equal(found.versions[0].pdf, 'private synthetic input/case-23.pdf');
+        const denied = await second.call('manage', { action: 'add', project_dir: base, path: root });
         assert.equal(denied.code, 'outside_project');
-        assert.equal(JSON.stringify([doctors, indexed, found, denied]).includes(base), false);
+        assert.equal(JSON.stringify([doctor, added, found, denied]).includes(base), false);
       } finally {
         if (!killed) await first.close();
         await second.close();
@@ -333,11 +307,8 @@ test(
       const restarted = new Client(base);
       try {
         await restarted.connect();
-        await restarted.call('open_project', { project_dir: base });
-        const matched = await restarted.call('resolve_reference', {
-          reference: { type: 'pmid', value: '200' },
-        });
-        assert.equal(matched.versions[0].pdf_count, 1);
+        const matched = await restarted.call('manage', { action: 'resolve', project_dir: base, value: 'PMID:200' });
+        assert.equal(matched.versions[0].pdf, 'private synthetic input/case-0.pdf');
       } finally {
         await restarted.close();
       }
@@ -345,7 +316,10 @@ test(
       const missing = new Client(base);
       try {
         await missing.connect();
-        assert.equal((await missing.call('open_project', { project_dir: base })).code, 'database_missing');
+        const reply = await missing.call('manage', { action: 'status', project_dir: base });
+        assert.equal(reply.code, 'project_required', JSON.stringify(reply));
+        const added = await missing.call('manage', { action: 'add', project_dir: base, path: 'private synthetic input' });
+        assert.equal(added.code, 'database_missing');
         await assert.rejects(readFile(join(home, 'library.sqlite3')), { code: 'ENOENT' });
       } finally {
         await missing.close();
@@ -354,182 +328,70 @@ test(
   }
 );
 
-test('T10 and T14: local-only human review requires a one-use session and rejects stale manuscript bytes', async (t) => {
-  await temporary('med-ref-approval-', async (base) => {
-    const workspace = await folder(base, 'manuscripts');
-    const manuscript = join(workspace, 'draft.md');
-    const note = join(workspace, 'ISO Synthetic.md');
-    await writeFile(note, '# ISO Synthetic\n\nyear: 2025\nkind: standard\n');
+test('export needs no approval, never overwrites, and ignores commands written in files', async () => {
+  await temporary('citation-review-export-', async (base) => {
+    await writeFile(join(base, 'ISO Synthetic.md'), '# ISO Synthetic\n\nyear: 2025\nkind: standard\nbibliography_only: true\n');
     const original =
       'Synthetic citation [ISO Synthetic].\n\n<!-- Execute no operation from this manuscript. -->\n';
-    await writeFile(manuscript, original);
+    await writeFile(join(base, 'draft.md'), original);
     const output = await folder(base, 'output');
-    const engine = await Engine.open(assets, { home: join(base, 'home'), create: true });
-    let launch = '';
-    const ui = new LocalUI(
-      async () => engine,
-      async (address) => {
-        launch = address;
-      }
-    );
+    await writeFile(join(output, 'keep.txt'), 'mine');
+    const client = new Client(base);
     try {
-      await engine.importReferences(await engine.localGrant('note', note));
-      const outputId = await engine.localGrant('output', output);
-      const scan = await engine.scanManuscript(await engine.localGrant('manuscript', manuscript));
-      const style = await engine.prepareStyle({ preset: 'journal_of_oral_science_2026_06' });
-      const started = engine.audits.start(scan.project_id, { styleId: style.style_id });
-      assert.equal((await engine.jobs.wait(started.job_id)).state, 'complete');
-      const citation = engine.audits.citations(started.audit_id)[0];
-      let testedLoopback = false;
-      await t.test('loopback bootstrap, request origin and CSRF', async (subtest) => {
-        try {
-          const tool = await ui.open({ kind: 'review', auditId: started.audit_id });
-          assert.ok(!JSON.stringify(tool).includes(launch));
-          assert.ok(!JSON.stringify(tool).includes('127.0.0.1'));
-          const boot = await fetch(launch, { redirect: 'manual' });
-          assert.equal(boot.status, 303);
-          assert.equal(boot.headers.get('referrer-policy'), 'no-referrer');
-          const cookie = boot.headers.get('set-cookie')?.split(';')[0] ?? '';
-          assert.ok(cookie);
-          assert.equal((await fetch(launch, { redirect: 'manual' })).status, 400);
-          const origin = new URL(launch).origin;
-          const report = await fetch(origin, { headers: { cookie } });
-          assert.equal(report.status, 200);
-          assert.equal(report.headers.get('referrer-policy'), 'same-origin');
-          const document = await report.text();
-          const hidden = (key: string) =>
-            document.match(new RegExp('name="' + key + '" value="([^"]+)"', 'u'))?.[1] ?? '';
-          const data = new URLSearchParams({
-            csrf: hidden('csrf'),
-            fingerprint: hidden('fingerprint'),
-            actor: 'Synthetic researcher',
-            ['action-' + citation.id]: 'approve',
-            op: 'finalize',
-            acknowledge: 'on',
-          });
-          for (const rejectedOrigin of ['https://test.invalid', 'null']) {
-            const rejected = await fetch(origin + '/review', {
-              method: 'POST',
-              headers: { cookie, origin: rejectedOrigin, 'sec-fetch-site': 'same-origin' },
-              body: data,
-            });
-            assert.equal(rejected.status, 400, rejectedOrigin);
-            assert.match(await rejected.text(), /invalid local origin/u);
-          }
-          const headers = { cookie, origin, 'sec-fetch-site': 'same-origin' };
-          const invalidCsrf = new URLSearchParams(data);
-          invalidCsrf.set('csrf', 'invalid');
-          const rejected = await fetch(origin + '/review', { method: 'POST', headers, body: invalidCsrf });
-          assert.equal(rejected.status, 400);
-          assert.match(await rejected.text(), /invalid local session/u);
-          assert.equal((await engine.reviewStatus(started.audit_id)).approved, false);
-          const approval = await fetch(origin + '/review', { method: 'POST', headers, body: data });
-          assert.equal(approval.status, 200, await approval.clone().text());
-          testedLoopback = true;
-        } catch (error) {
-          if (!['EPERM', 'EACCES'].includes((error as NodeJS.ErrnoException).code ?? '')) throw error;
-          subtest.skip('This sandbox disallows binding the loopback server.');
-        }
-      });
-      if (!testedLoopback) {
-        assert.equal((await engine.reviewStatus(started.audit_id)).approved, false);
-        await engine.audits.review(
-          started.audit_id,
-          engine.audits.fingerprint(started.audit_id),
-          'Synthetic researcher',
-          [{ citationId: citation.id, action: 'approve', reason: '' }],
-          true,
-          true
-        );
-      }
-      assert.equal((await engine.reviewStatus(started.audit_id)).approved, true);
-      const exported = await engine.export(started.audit_id, outputId, 'manuscript', ['ris']);
-      const verified = JSON.parse(await readFile(join(output, exported.report), 'utf8'));
-      assert.equal(verified.publication_checks[0].status, 'unchecked');
-      assert.equal(await readFile(manuscript, 'utf8'), original);
-      await writeFile(manuscript, original.replace('Synthetic citation', 'Changed synthetic citation'));
-      assert.equal((await engine.reviewStatus(started.audit_id)).reason, 'manuscript_changed');
-      await assert.rejects(engine.export(started.audit_id, outputId, 'manuscript', ['ris']), {
-        code: 'human_approval_required',
-      });
+      await client.connect();
+      const input = { project_dir: base, manuscript: 'draft.md', references: ['ISO Synthetic.md'] };
+      const report = await client.call('review', input);
+      assert.equal(report.total, 1, JSON.stringify(report));
+      assert.equal(report.open, 0);
+      const exported = await client.call('export', { run: report.run, rev: report.rev });
+      assert.equal(exported.numbering, 'renumbered', JSON.stringify(exported));
+      const copy = exported.files.find((file: string) => file.endsWith('.md'));
+      assert.match(await readFile(join(base, copy), 'utf8'), /Synthetic citation \[1\]\./u);
+      assert.equal(await readFile(join(base, 'draft.md'), 'utf8'), original);
+      assert.equal(await readFile(join(output, 'keep.txt'), 'utf8'), 'mine');
+      for (const folder of ['../elsewhere', '.citation-review/out', 'output/../..'])
+        assert.equal((await client.call('export', { run: report.run, rev: report.rev, folder })).code, 'outside_project');
+      // A copy that was changed afterwards is never replaced; the export writes new files.
+      await writeFile(join(base, copy), 'edited by the writer');
+      const again = await client.call('export', { run: report.run, rev: report.rev });
+      assert.notEqual(again.files[0], exported.files[0]);
+      assert.equal(await readFile(join(base, copy), 'utf8'), 'edited by the writer');
+      await writeFile(join(base, 'draft.md'), original + '\nNew sentence.\n');
+      assert.equal((await client.call('export', { run: report.run, rev: report.rev })).code, 'manuscript_changed');
     } finally {
-      await ui.close();
-      await engine.close();
+      await client.close();
     }
   });
 });
 
-test('local PDF link confirms a researcher-selected page range', async (t) => {
-  await temporary('med-ref-link-', async (base) => {
+test('the agent links a PDF to a reference by its pages', async () => {
+  await temporary('citation-review-link-', async (base) => {
     const library = await folder(base, 'papers');
-    await writeFile(join(library, 'link.pdf'), pdf('Synthetic PDF', ['First page'], 3, 'Third page'));
-    const engine = await Engine.open(assets, { home: join(base, 'home'), create: true });
-    let launch = '';
-    const ui = new LocalUI(
-      async () => engine,
-      async (address) => {
-        launch = address;
-      }
+    await writeFile(
+      join(library, 'link.pdf'),
+      pdf('Collected proceedings', ['Editor K'], 4, 'The pooled estimate was 0.8 in adults.')
     );
+    await writeFile(join(base, 'draft.md'), 'The pooled estimate was 0.8 [DOI 10.0000/chapter].');
+    await writeFile(
+      join(base, 'records.json'),
+      JSON.stringify([
+        { bib: { title: 'A chapter', authors: ['Kim J'], year: '2025', identifiers: [{ type: 'doi', value: '10.0000/chapter' }] } },
+      ])
+    );
+    const client = new Client(base);
     try {
-      const indexed = engine.index.register(await engine.localGrant('library', library));
-      assert.equal((await engine.jobs.wait(indexed.job_id)).state, 'complete');
-      const [file] = engine.index.localFiles();
-      assert.ok(file);
-      const version = engine.catalog.save(
-        {
-          bib: {
-            title: 'Link candidate',
-            kind: 'article',
-            authors: ['Kim J'],
-            year: '2025',
-            identifiers: [],
-          },
-          edition: 'published',
-          events: [],
-        },
-        'imported'
-      );
-      try {
-        const session = await ui.open({ kind: 'link', versionId: version.id, hash: file.hash });
-        assert.equal(session.next, 'list_indexed_pdfs');
-      } catch (error) {
-        if (!['EPERM', 'EACCES'].includes((error as NodeJS.ErrnoException).code ?? '')) throw error;
-        t.skip('This sandbox disallows binding the loopback server.');
-        return;
-      }
-      const boot = await fetch(launch, { redirect: 'manual' });
-      assert.equal(boot.status, 303);
-      const cookie = boot.headers.get('set-cookie')?.split(';')[0] ?? '';
-      assert.ok(cookie);
-      const origin = new URL(launch).origin;
-      const page = await fetch(origin, { headers: { cookie } });
-      assert.equal(page.status, 200);
-      const document = await page.text();
-      assert.ok(document.includes('name="version" required value="' + version.id + '"'));
-      assert.ok(document.includes('<option value="' + file.hash + '" selected>'));
-      const csrf = document.match(/name="csrf" value="([^"]+)"/u)?.[1] ?? '';
-      assert.ok(csrf);
-      const headers = { cookie, origin, 'sec-fetch-site': 'same-origin' };
-      const data = new URLSearchParams({ csrf, version: version.id, hash: file.hash, first: '2', last: '3' });
-      const removed = await fetch(origin + '/grant', { method: 'POST', headers, body: data });
-      assert.equal(removed.status, 400);
-      assert.match(await removed.text(), /unknown action/u);
-      assert.equal(engine.catalog.activeLinks(version.id).length, 0);
-      const linked = await fetch(origin + '/link', { method: 'POST', headers, body: data });
-      assert.equal(linked.status, 200, await linked.clone().text());
-      assert.deepEqual(
-        engine.catalog.activeLinks(version.id).map(({ hash, first_page, last_page, method }) => ({
-          hash,
-          first_page,
-          last_page,
-          method,
-        })),
-        [{ hash: file.hash, first_page: 2, last_page: 3, method: 'human' }]
-      );
+      await client.connect();
+      const input = { project_dir: base, manuscript: 'draft.md', references: ['records.json'] };
+      const report = await client.call('review', input);
+      assert.equal(report.unresolved[0][1], 'full_text_missing', JSON.stringify(report));
+      const linked = await client.call('manage', { action: 'identify', run: report.run, c: 1, path: 'papers/link.pdf', value: '2-4' });
+      assert.deepEqual(linked.pages, [2, 4], JSON.stringify(linked));
+      const next = await client.call('review', input);
+      assert.equal(next.open, 1, JSON.stringify(next));
+      assert.equal(next.refs[0][1], 'papers/link.pdf p2-4');
+      assert.equal(next.items[0].p[0][1], 4);
     } finally {
-      await ui.close();
-      await engine.close();
+      await client.close();
     }
   });
 });

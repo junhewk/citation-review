@@ -1,7 +1,7 @@
-import { constants, type BigIntStats } from 'node:fs';
+import { constants, lstatSync, type BigIntStats } from 'node:fs';
 import { access, lstat, mkdir, open, realpath } from 'node:fs/promises';
 import { dirname, isAbsolute, join, parse, resolve, sep } from 'node:path';
-import { ensure, envPath, Fault, sha } from './common.js';
+import { ensure, Fault, isRefused, sha } from './common.js';
 
 export function inside(root: string, path: string) {
   // Canonical names preserve case distinctions on case-sensitive volumes.
@@ -9,9 +9,14 @@ export function inside(root: string, path: string) {
   const target = resolve(path);
   return target === parent || target.startsWith(parent.endsWith(sep) ? parent : parent + sep);
 }
+// Reconnecting a drive would not help with a path the system refuses, so that error is kept.
+function absent(error: unknown) {
+  if (isRefused(error)) throw error;
+  return null;
+}
 export async function canonical(path: string, kind: 'file' | 'directory') {
   ensure(isAbsolute(path), 'absolute_path_required', 'Specify an absolute project folder.');
-  const result = await realpath(path).catch(() => null);
+  const result = await realpath(path).catch(absent);
   ensure(result, 'path_unavailable', 'Check the project path and reconnect the drive.');
   const info = await lstat(result);
   ensure(
@@ -31,15 +36,54 @@ export async function exactPath(path: string, kind: 'file' | 'directory', code =
   for (const part of parts) {
     if (!part || part === '.') continue;
     current = join(current, part);
-    const info = await lstat(current).catch(() => null);
+    const info = await lstat(current).catch(absent);
     ensure(info, 'path_unavailable', 'Check the project path and reconnect the drive.');
     ensure(!info.isSymbolicLink(), code, recovery);
   }
   return canonical(path, kind);
 }
+/** Every folder of an absolute path, from the top down. */
+function steps(path: string) {
+  const { root } = parse(path);
+  let current = root;
+  return path
+    .slice(root.length)
+    .split(sep === '\\' ? /[\\/]/u : '/')
+    .filter(Boolean)
+    .map((part) => (current = join(current, part)));
+}
+/** A folder of our own. A link in its place, or in place of a folder above it, could lead anywhere:
+ *  it is refused and nothing is made through it. */
 export async function privateDir(path: string) {
-  await mkdir(path, { recursive: true, mode: 0o700 });
+  for (const step of steps(path)) {
+    let info = await lstat(step).catch(absent);
+    if (!info) {
+      await mkdir(step, { mode: 0o700 }).catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== 'EEXIST') throw error;
+      });
+      info = await lstat(step);
+    }
+    ensure(
+      info.isDirectory(),
+      'unsafe_data_folder',
+      'Replace the link in the review data folder with a real folder, then retry.'
+    );
+  }
   return canonical(path, 'directory');
+}
+/** Which folders or files stand at these paths, or null when one is missing or is reached through a
+ *  link. A link that leads back to the same files does not count. */
+export function standing(paths: string[]) {
+  const found: string[] = [];
+  for (const path of paths) {
+    let info: BigIntStats | undefined;
+    for (const step of steps(path)) {
+      info = lstatSync(step, { bigint: true, throwIfNoEntry: false });
+      if (!info || info.isSymbolicLink()) return null;
+    }
+    if (info) found.push(info.dev + ':' + info.ino);
+  }
+  return found.join(' ');
 }
 export function stamp(info: BigIntStats) {
   return [info.dev, info.ino, info.size, info.mtimeNs, info.ctimeNs].join(':');
@@ -83,8 +127,7 @@ export async function resolveChild(root: string, name: string) {
   await exactPath(root, 'directory');
   return exactPath(path, 'file');
 }
-export async function optionalExecutable(name: string) {
-  const path = envPath(name);
+export async function optionalExecutable(path: string | undefined) {
   if (!path) return null;
   ensure(
     isAbsolute(path),

@@ -1,0 +1,81 @@
+{
+  "mcpServers": {
+    "citation-review": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "server/index.mjs"
+      ],
+      "cwd": ".",
+      "env": {
+        "CITATION_REVIEW_DESKTOP_PLUGIN": "1"
+      },
+      "env_vars": [
+        "CODEX_HOME",
+        "CITATION_REVIEW_CONFIG_DIR",
+        "XDG_CONFIG_HOME",
+        "CITATION_REVIEW_PYTHON",
+        "CITATION_REVIEW_PUBMED_KEY",
+        "CITATION_REVIEW_OPENALEX_KEY",
+        "MED_REF_PYTHON",
+        "MED_REF_PUBMED_KEY",
+        "MED_REF_OPENALEX_KEY",
+        "CI",
+        "CONTINUOUS_INTEGRATION",
+        "NODE_TEST_CONTEXT",
+        "NODE_ENV",
+        "SSH_TTY",
+        "SSH_CONNECTION",
+        "SSH_CLIENT",
+        "HEADLESS",
+        "CITATION_REVIEW_HEADLESS",
+        "LANG",
+        "LC_ALL",
+        "DISPLAY",
+        "WAYLAND_DISPLAY",
+        "XDG_RUNTIME_DIR",
+        "DBUS_SESSION_BUS_ADDRESS"
+      ],
+      "startup_timeout_sec": 180
+    },
+    "citation-review-update": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "server/index.mjs",
+        "service-update"
+      ],
+      "cwd": ".",
+      "env": {
+        "CITATION_REVIEW_DESKTOP_PLUGIN": "1"
+      },
+      "env_vars": [
+        "CODEX_HOME",
+        "CITATION_REVIEW_CONFIG_DIR",
+        "XDG_CONFIG_HOME",
+        "CITATION_REVIEW_PYTHON",
+        "CITATION_REVIEW_PUBMED_KEY",
+        "CITATION_REVIEW_OPENALEX_KEY",
+        "MED_REF_PYTHON",
+        "MED_REF_PUBMED_KEY",
+        "MED_REF_OPENALEX_KEY",
+        "CI",
+        "CONTINUOUS_INTEGRATION",
+        "NODE_TEST_CONTEXT",
+        "NODE_ENV",
+        "SSH_TTY",
+        "SSH_CONNECTION",
+        "SSH_CLIENT",
+        "HEADLESS",
+        "CITATION_REVIEW_HEADLESS",
+        "LANG",
+        "LC_ALL",
+        "DISPLAY",
+        "WAYLAND_DISPLAY",
+        "XDG_RUNTIME_DIR",
+        "DBUS_SESSION_BUS_ADDRESS"
+      ],
+      "startup_timeout_sec": 180
+    }
+  }
+}

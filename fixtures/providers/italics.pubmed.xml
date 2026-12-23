@@ -1,0 +1,54 @@
+<PubmedArticleSet>
+ <PubmedArticle>
+  <MedlineCitation Status="MEDLINE" Owner="NLM" IndexingMethod="Manual">
+   <PMID Version="1">10829079</PMID>
+   <Article PubModel="Print">
+    <Journal>
+     <ISSN IssnType="Print">0027-8424</ISSN>
+     <JournalIssue CitedMedium="Print">
+      <Volume>97</Volume>
+      <Issue>12</Issue>
+      <PubDate>
+       <Year>2000</Year>
+       <Month>Jun</Month>
+       <Day>06</Day>
+      </PubDate>
+     </JournalIssue>
+     <Title>Proceedings of the National Academy of Sciences of the United States of America</Title>
+     <ISOAbbreviation>Proc Natl Acad Sci U S A</ISOAbbreviation>
+    </Journal>
+    <ArticleTitle>One-step inactivation of chromosomal genes in Escherichia coli K-12 using PCR products.</ArticleTitle>
+    <Pagination>
+     <StartPage>6640</StartPage>
+     <EndPage>6645</EndPage>
+     <MedlinePgn>6640-5</MedlinePgn>
+    </Pagination>
+    <AuthorList CompleteYN="Y">
+     <Author ValidYN="Y">
+      <LastName>Datsenko</LastName>
+      <ForeName>K A</ForeName>
+      <Initials>KA</Initials>
+     </Author>
+     <Author ValidYN="Y">
+      <LastName>Wanner</LastName>
+      <ForeName>B L</ForeName>
+      <Initials>BL</Initials>
+     </Author>
+    </AuthorList>
+    <Language>eng</Language>
+    <PublicationTypeList>
+     <PublicationType UI="D016428">Journal Article</PublicationType>
+     <PublicationType UI="D013486">Research Support, U.S. Gov't, Non-P.H.S.</PublicationType>
+    </PublicationTypeList>
+   </Article>
+  </MedlineCitation>
+  <PubmedData>
+   <ArticleIdList>
+    <ArticleId IdType="pubmed">10829079</ArticleId>
+    <ArticleId IdType="pmc">PMC18686</ArticleId>
+    <ArticleId IdType="doi">10.1073/pnas.120163297</ArticleId>
+    <ArticleId IdType="pii">120163297</ArticleId>
+   </ArticleIdList>
+  </PubmedData>
+ </PubmedArticle>
+</PubmedArticleSet>

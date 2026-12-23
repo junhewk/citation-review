@@ -1,10 +1,13 @@
-import { envPath, fromJson, json, now, sha, VERSION, wait } from '../core/common.js';
+import { fromJson, json, now, sha, VERSION, wait } from '../core/common.js';
+import { offlineEnvironment, PRODUCT, setting } from '../core/product.js';
 import { attr, descendants, textOf, xml, type XmlNode } from '../documents/xml.js';
 import type { Store } from '../storage/store.js';
 import {
   explicitReference,
   reference,
+  untitled,
   type Bib,
+  type Contributor,
   type PublicationEvent,
   type Reference,
   type SourceRecord,
@@ -25,6 +28,8 @@ export type Lookup = {
   records: SourceRecord[];
   checked: number;
   lastSuccess?: number;
+  /** The provider answered for this DOI, but with a stand-in for one that is deleted or invalid. */
+  deleted?: boolean;
 };
 export type PublicCopy = { status: SourceStatus; bytes?: Uint8Array; source?: string };
 export interface LiteratureSources {
@@ -65,7 +70,16 @@ const pubmedEvents: Record<string, PublicationEvent['kind']> = {
   ExpressionOfConcernFor: 'expression_of_concern_for',
   UpdateIn: 'updated_by',
   UpdateOf: 'updates',
+  CorrectedandRepublishedIn: 'corrected_by',
+  CorrectedandRepublishedFrom: 'corrects',
 };
+
+/** The other record of a notice. A status reported without one still has to count. */
+function related(other: Reference | null, own: Reference, source: string, kind: PublicationEvent['kind']): Reference {
+  return other && !(other.type === own.type && other.value === own.value)
+    ? other
+    : { type: 'local', value: (source + ' ' + kind + ' without a linked record: ' + own.value).slice(0, 400) };
+}
 
 function pubmedRecords(source: string): SourceRecord[] {
   const root = xml(source, true);
@@ -77,6 +91,7 @@ function pubmedRecords(source: string): SourceRecord[] {
     const journal = field(article, 'Journal');
     const issue = field(journal, 'JournalIssue');
     const pubdate = field(issue, 'PubDate');
+    const online = list(article, 'ArticleDate').find((item) => attr(item, 'DateType') === 'Electronic');
     const title = text(field(article, 'ArticleTitle'));
     const pmid = reference('pmid', text(field(citation, 'PMID')));
     if (!title || !pmid) continue;
@@ -94,11 +109,21 @@ function pubmedRecords(source: string): SourceRecord[] {
     const types = list(field(article, 'PublicationTypeList'), 'PublicationType').map(text);
     const events = list(field(citation, 'CommentsCorrectionsList'), 'CommentsCorrections').flatMap((item) => {
       const kind = pubmedEvents[attr(item, 'RefType') ?? ''];
-      const related = reference('pmid', text(field(item, 'PMID')));
-      return kind && related
-        ? [{ kind, related, detail: text(field(item, 'RefSource')).slice(0, 2000) }]
-        : [];
+      if (!kind) return [];
+      // Notices that PubMed has not indexed have no PMID of their own.
+      const other = related(reference('pmid', text(field(item, 'PMID'))), pmid, 'pubmed', kind);
+      return [{ kind, related: other, detail: text(field(item, 'RefSource')).slice(0, 2000) }];
     });
+    // The publication type alone says that a paper was retracted.
+    if (
+      types.includes('Retracted Publication') &&
+      !events.some((event) => ['retracted_by', 'retracted_and_republished_in'].includes(event.kind))
+    )
+      events.push({
+        kind: 'retracted_by',
+        related: related(null, pmid, 'pubmed', 'retracted_by'),
+        detail: 'Retracted Publication',
+      });
     records.push({
       bib: {
         title,
@@ -113,7 +138,31 @@ function pubmedRecords(source: string): SourceRecord[] {
                 .filter(Boolean)
                 .join(' ')
           )
-          .filter(Boolean),
+          .filter(Boolean)
+          .slice(0, 300),
+        contributors: list(field(article, 'AuthorList'), 'Author').flatMap((au): Contributor[] => {
+          const literal = text(field(au, 'CollectiveName'));
+          const family = text(field(au, 'LastName'));
+          if (literal) return [{ literal: literal.slice(0, 500) }];
+          if (!family) return [];
+          return [
+            {
+              family: family.slice(0, 200),
+              given: (text(field(au, 'ForeName')) || text(field(au, 'Initials'))).slice(0, 200) || undefined,
+              suffix: text(field(au, 'Suffix')).slice(0, 40) || undefined,
+            },
+          ];
+        }).slice(0, 3000),
+        issued: datePart(
+          text(field(pubdate, 'Year')),
+          text(field(pubdate, 'Month')),
+          text(field(pubdate, 'Day'))
+        ),
+        publishedOnline: datePart(
+          text(field(online, 'Year')),
+          text(field(online, 'Month')),
+          text(field(online, 'Day'))
+        ),
         language: text(field(article, 'Language')),
         journal: text(field(journal, 'Title')),
         journalAbbreviation: text(field(journal, 'ISOAbbreviation')),
@@ -123,8 +172,10 @@ function pubmedRecords(source: string): SourceRecord[] {
         issn: text(field(journal, 'ISSN')),
         abstract: list(field(article, 'Abstract'), 'AbstractText').map(text).join('\n').slice(0, 50000),
       },
-      edition: types.some((type) => /retraction of|published erratum|expression of concern/iu.test(type))
-        ? 'notice'
+      edition:
+        types.some((type) => /retraction of|retraction notice|published erratum|expression of concern/iu.test(type)) ||
+        events.some((event) => event.kind === 'retracts')
+          ? 'notice'
         : types.includes('Preprint')
           ? 'preprint'
           : types.some((type) => /republished/iu.test(type))
@@ -138,29 +189,92 @@ function pubmedRecords(source: string): SourceRecord[] {
   return records;
 }
 
+const months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+function datePart(year: string, month = '', day = '') {
+  if (!/^\d{4}$/u.test(year)) return undefined;
+  const number = /^\d{1,2}$/u.test(month) ? Number(month) : months.indexOf(month.slice(0, 3).toLowerCase()) + 1;
+  const valid = number >= 1 && number <= 12;
+  return {
+    year: Number(year),
+    month: valid ? number : undefined,
+    day: valid && /^\d{1,2}$/u.test(day) && Number(day) >= 1 && Number(day) <= 31 ? Number(day) : undefined,
+  };
+}
+
+/** Crossref date-parts: [[year, month, day]]. */
+const crossrefDate = (value: unknown) => {
+  const [year, month, day] = array(array(object(value)['date-parts'])[0]).map((item) => String(item ?? ''));
+  return datePart(year ?? '', month, day);
+};
+
 type Data = Record<string, unknown>;
 const object = (item: unknown): Data =>
   item && typeof item === 'object' && !Array.isArray(item) ? (item as Data) : {};
 const array = (item: unknown) => (Array.isArray(item) ? item : []);
 const str = (item: unknown, max = 500) => (typeof item === 'string' ? item.trim().slice(0, max) : '');
+
+const entities: Record<string, string> = {
+  amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ndash: '\u2013', mdash: '\u2014',
+};
+const markup = new RegExp(
+  '</?(?:jats:|mml:)?(?:i|b|u|em|strong|sub|sup|scp|sc|tt|italic|bold|underline|monospace|roman|sans-serif|strike|' +
+    'span|br|p|title|math|mi|mo|mn|mrow|msub|msup|msubsup|mfrac|msqrt|mtext|mspace|mstyle|mover|munder|semantics|' +
+    'inline-formula|alternatives|named-content|styled-content|ext-link|xref|fn)' +
+    '(?:\\s+[\\w:.-]+\\s*=\\s*(?:"[^"]*"|\'[^\']*\'))*\\s*/?>',
+  'giu'
+);
+/** Crossref and OpenAlex pass on publishers' markup and XML entities inside names and titles. */
+const plain = (item: unknown, max = 500) =>
+  str(item, max * 4)
+    .replace(/&(amp|lt|gt|quot|apos|nbsp|ndash|mdash|#x[0-9a-f]{1,6}|#\d{1,7});/giu, (found, entity: string) => {
+      if (!entity.startsWith('#')) return entities[entity.toLowerCase()]!;
+      const code = Number(entity[1]!.toLowerCase() === 'x' ? '0' + entity.slice(1) : entity.slice(1));
+      return code <= 0x10ffff ? String.fromCodePoint(code) : found;
+    })
+    // A line break before a subscript comes from how the file was laid out, not from the word.
+    .replace(/\s*\n\s*(?=<(?:jats:|mml:)?(?:sub|sup)\b)/giu, '')
+    .replace(markup, '')
+    .replace(/\s+/gu, ' ')
+    .trim()
+    .slice(0, max);
+
+/** Crossref answers for a deleted or never registered DOI with a record that is no publication. */
+function standIn(row: Data) {
+  const doi = reference('doi', str(row.DOI));
+  return (
+    /listing of deleted dois/iu.test(str(array(row['container-title'])[0])) ||
+    /\/deleted_doi/iu.test(str(object(object(row.resource).primary).URL, 1500)) ||
+    untitled(plain(array(row.title)[0], 2000), doi ? [doi] : [])
+  );
+}
 function crossref(item: unknown): SourceRecord[] {
   const row = object(item);
   const doi = reference('doi', str(row.DOI));
-  const title = str(array(row.title)[0], 2000);
-  if (!doi || !title) return [];
-  const events: PublicationEvent[] = array(row['update-to']).flatMap((item) => {
-    const event = object(item);
-    const related = reference('doi', str(event.DOI ?? event.doi));
-    const type = str(event.type).toLowerCase();
-    const kind = type.includes('retraction')
-      ? 'retracts'
-      : type.includes('correction') || type.includes('erratum')
-        ? 'corrects'
-        : type.includes('concern')
-          ? 'expression_of_concern_for'
-          : 'updates';
-    return related ? [{ kind, related, detail: type }] : [];
-  });
+  const title = plain(array(row.title)[0], 2000);
+  if (!doi || standIn(row)) return [];
+  // 'update-to' is carried by a notice and 'updated-by' by the work it changes. A work that
+  // names itself was changed in place. Some publishers also list a work's own notices under
+  // 'update-to'; those are named under 'updated-by' as well.
+  const changedBy = new Set(
+    array(row['updated-by']).map((item) => reference('doi', str(object(item).DOI ?? object(item).doi))?.value)
+  );
+  const events: PublicationEvent[] = (['update-to', 'updated-by'] as const).flatMap((field) =>
+    array(row[field]).flatMap((item) => {
+      const event = object(item);
+      const other = reference('doi', str(event.DOI ?? event.doi));
+      if (field === 'update-to' && other && other.value !== doi.value && changedBy.has(other.value)) return [];
+      const type = str(event.type).toLowerCase();
+      const [notice, noticed] = /retraction|withdrawal|removal/u.test(type)
+        ? (['retracts', 'retracted_by'] as const)
+        : /correction|corrigendum|erratum/u.test(type)
+          ? (['corrects', 'corrected_by'] as const)
+          : type.includes('concern')
+            ? (['expression_of_concern_for', 'expression_of_concern'] as const)
+            : (['updates', 'updated_by'] as const);
+      const kind = field === 'update-to' && other?.value !== doi.value ? notice : noticed;
+      return [{ kind, related: related(other, doi, 'crossref', kind), detail: type }];
+    })
+  );
   const relation = object(row.relation);
   const relatedKinds: Record<string, PublicationEvent['kind']> = {
     'is-retracted-by': 'retracted_by',
@@ -175,8 +289,8 @@ function crossref(item: unknown): SourceRecord[] {
   for (const [relationship, kind] of Object.entries(relatedKinds)) {
     for (const item of array(relation[relationship])) {
       const entry = object(item);
-      const related = explicitReference(str(entry.id)) ?? reference('doi', str(entry.id));
-      if (related) events.push({ kind, related, detail: relationship });
+      const other = explicitReference(str(entry.id)) ?? reference('doi', str(entry.id));
+      events.push({ kind, related: related(other, doi, 'crossref', kind), detail: relationship });
     }
   }
   const pub = array(array(object(row.published ?? row.issued)['date-parts'])[0]);
@@ -198,25 +312,39 @@ function crossref(item: unknown): SourceRecord[] {
         authors: array(row.author)
           .map((item) => {
             const author = object(item);
-            return str(author.name) || [str(author.family), str(author.given)].filter(Boolean).join(', ');
+            return plain(author.name) || [plain(author.family), plain(author.given)].filter(Boolean).join(', ');
           })
-          .filter(Boolean),
+          .filter(Boolean)
+          .slice(0, 300),
+        contributors: array(row.author)
+          .flatMap((item): Contributor[] => {
+            const author = object(item);
+            const family = plain(author.family, 200);
+            if (family)
+              return [{ family, given: plain(author.given, 200) || undefined, suffix: plain(author.suffix, 40) || undefined }];
+            const literal = plain(author.name);
+            return literal ? [{ literal }] : [];
+          })
+          .slice(0, 3000),
+        issued: crossrefDate(row.issued ?? row.published),
+        publishedOnline: crossrefDate(row['published-online']),
+        publishedPrint: crossrefDate(row['published-print']),
         identifiers: [doi],
         year: Number.isInteger(pub[0]) ? String(pub[0]) : undefined,
-        journal: str(array(row['container-title'])[0]),
-        journalAbbreviation: str(array(row['short-container-title'])[0]),
+        journal: plain(array(row['container-title'])[0]),
+        journalAbbreviation: plain(array(row['short-container-title'])[0]),
         language: str(row.language, 40),
         volume: str(row.volume, 60),
         issue: str(row.issue, 60),
         pages: str(row.page, 100),
         articleNumber: str(row['article-number'], 100),
-        publisher: str(row.publisher),
+        publisher: plain(row.publisher),
         issn: str(array(row.ISSN)[0], 60),
       },
       edition:
         type === 'posted-content'
           ? 'preprint'
-          : events.some((event) => ['retracts', 'corrects'].includes(event.kind))
+          : events.some((event) => ['retracts', 'corrects', 'expression_of_concern_for'].includes(event.kind))
             ? 'notice'
             : 'published',
       events,
@@ -228,7 +356,7 @@ function crossref(item: unknown): SourceRecord[] {
 
 function openalex(item: unknown): SourceRecord[] {
   const row = object(item);
-  const title = str(row.title ?? row.display_name, 2000);
+  const title = plain(row.title ?? row.display_name, 2000);
   const doi = reference('doi', str(row.doi));
   const ids = object(row.ids);
   const pmid = reference('pmid', str(ids.pmid).split('/').at(-1) ?? '');
@@ -254,11 +382,11 @@ function openalex(item: unknown): SourceRecord[] {
         title,
         kind: str(row.type) === 'book' ? 'book' : 'article',
         authors: array(row.authorships)
-          .map((author) => str(object(object(author).author).display_name))
+          .map((author) => plain(object(object(author).author).display_name))
           .filter(Boolean),
         identifiers: [doi, pmid, pmcid].filter((item): item is Reference => !!item),
         year: Number.isInteger(row.publication_year) ? String(row.publication_year) : undefined,
-        journal: str(source.display_name),
+        journal: plain(source.display_name),
         language: str(row.language, 40),
         volume: str(biblio.volume, 60),
         issue: str(biblio.issue, 60),
@@ -278,8 +406,11 @@ export class RemoteSources implements LiteratureSources {
     private readonly transport: typeof fetch = fetch
   ) {}
 
-  private allowed(kind: 'externalMetadata' | 'publicFullText') {
-    return this.store.get<Record<string, boolean>>('policy')[kind];
+  /** Nothing leaves offline or with lookups off. A public copy is only fetched when asked. */
+  private allowed(_kind: 'externalMetadata' | 'publicFullText') {
+    if (offlineEnvironment()) return false;
+    if (this.store.one("SELECT 1 FROM settings WHERE key='offline_only' AND value='true'")) return false;
+    return !!this.store.get<{ externalMetadata?: boolean }>('policy').externalMetadata;
   }
 
   private async fetchBounded(
@@ -301,14 +432,15 @@ export class RemoteSources implements LiteratureSources {
         );
         const time = now();
         const next = Math.max(time, slot?.next ?? time);
-        this.store.run(
-          'INSERT INTO provider_slots VALUES (?,?) ON CONFLICT(host) DO UPDATE SET next=excluded.next',
-          current.hostname,
-          next + interval
-        );
+        if (next - time <= 8000)
+          this.store.run(
+            'INSERT INTO provider_slots VALUES (?,?) ON CONFLICT(host) DO UPDATE SET next=excluded.next',
+            current.hostname,
+            next + interval
+          );
         return next - time;
       });
-      if (delay > 8000) return { status: 'temporary_failure' as const };
+      if (delay > 8000) return { status: 'temporary_failure' as const, retryMs: delay };
       if (delay) await wait(delay);
       if (!this.allowed(kind)) return { status: 'offline' as const };
       let response: Response;
@@ -316,7 +448,7 @@ export class RemoteSources implements LiteratureSources {
         const timeout = kind === 'publicFullText' ? 30000 : 10000;
         response = await this.transport(current, {
           redirect: 'manual',
-          headers: { Accept: accept, 'User-Agent': 'med-ref/' + VERSION },
+          headers: { Accept: accept, 'User-Agent': PRODUCT + '/' + VERSION },
           signal: AbortSignal.timeout(timeout),
         });
       } catch {
@@ -338,12 +470,16 @@ export class RemoteSources implements LiteratureSources {
         continue;
       }
       const retry = response.headers.get('retry-after');
-      const retryMs = retry ? (/^\d+$/u.test(retry) ? Number(retry) * 1000 : Date.parse(retry) - now()) : 0;
+      const asked = retry ? (/^\d+$/u.test(retry) ? Number(retry) * 1000 : Date.parse(retry) - now()) : 0;
+      const retryMs = Math.min(DAY, Math.max(0, asked || 0));
       if (!response.ok || !response.body) {
         await response.body?.cancel();
         if (response.status === 404) return { status: 'not_found' as const };
         if (response.status === 401 || response.status === 403 || response.status === 451)
           return { status: 'blocked' as const };
+        // A pause the provider asks for holds for every request to it.
+        if (retryMs)
+          this.store.run('UPDATE provider_slots SET next=max(next,?) WHERE host=?', now() + retryMs, current.hostname);
         return { status: 'temporary_failure' as const, retryMs };
       }
       if (Number(response.headers.get('content-length')) > bytes) {
@@ -376,10 +512,21 @@ export class RemoteSources implements LiteratureSources {
     return { status: 'blocked' as const };
   }
 
-  private async cached(target: URL, force = false): Promise<RemoteValue> {
+  private cacheKey(target: URL) {
     const clean = new URL(target);
     clean.searchParams.delete('api_key');
-    const key = sha(clean.href);
+    return sha(clean.href);
+  }
+
+  /** An unreadable answer or an empty one is not kept: ask again next time. */
+  private forget(target: URL) {
+    this.store.run('UPDATE provider_cache SET expires=0 WHERE key=?', this.cacheKey(target));
+  }
+
+  /** Answers are kept for a day. A failure or nothing found is kept only while a requested pause
+   *  lasts, so the next review that the user asks for tries again. */
+  private async cached(target: URL, force = false): Promise<RemoteValue> {
+    const key = this.cacheKey(target);
     const row = this.store.one<{
       status: SourceStatus;
       data: string;
@@ -423,7 +570,7 @@ export class RemoteSources implements LiteratureSources {
       data,
       time,
       lastSuccess,
-      time + (valid ? DAY : Math.max(30000, fetched.retryMs ?? 0))
+      time + (valid ? DAY : (fetched.retryMs ?? 0))
     );
     return { status: fetched.status, data, checked: time, lastSuccess: lastSuccess ?? undefined };
   }
@@ -440,34 +587,42 @@ export class RemoteSources implements LiteratureSources {
     if (status === 'ok') {
       try {
         records = decode(value.data);
-        if (!records.length) status = 'not_found';
+        if (!records.length) {
+          status = 'not_found';
+          this.forget(target);
+        }
       } catch {
         status = 'invalid_response';
+        this.forget(target);
       }
     }
     return { source, status, records, checked: value.checked, lastSuccess: value.lastSuccess };
   }
 
-  private entrez(method: string, query: Record<string, string>) {
-    const apiKey = envPath('MED_REF_PUBMED_KEY');
+  /** Without personal, nothing but the request itself is sent: no key that names the user. */
+  private entrez(method: string, query: Record<string, string>, personal = false) {
+    const apiKey = personal ? setting('PUBMED_KEY') : undefined;
     return url('eutils.ncbi.nlm.nih.gov', '/entrez/eutils/' + method + '.fcgi', {
       db: 'pubmed',
-      tool: 'med-ref',
+      tool: PRODUCT,
       ...query,
       ...(apiKey ? { api_key: apiKey } : {}),
     });
   }
 
-  private async pubmedSearch(query: string, size: number, offset: number, force = false): Promise<Lookup> {
-    const search = await this.cached(
-      this.entrez('esearch', {
-        term: query,
-        retmode: 'json',
-        retmax: String(size),
-        retstart: String(offset),
-      }),
-      force
+  private async pubmedSearch(
+    query: string,
+    size: number,
+    offset: number,
+    force = false,
+    personal = false
+  ): Promise<Lookup> {
+    const target = this.entrez(
+      'esearch',
+      { term: query, retmode: 'json', retmax: String(size), retstart: String(offset) },
+      personal
     );
+    const search = await this.cached(target, force);
     if (search.status !== 'ok')
       return {
         source: 'pubmed',
@@ -483,10 +638,11 @@ export class RemoteSources implements LiteratureSources {
       if (ids.length)
         return this.lookup(
           'pubmed',
-          this.entrez('efetch', { id: ids.join(','), retmode: 'xml' }),
+          this.entrez('efetch', { id: ids.join(','), retmode: 'xml' }, personal),
           pubmedRecords,
           force
         );
+      this.forget(target);
       return {
         source: 'pubmed',
         status: 'not_found',
@@ -495,6 +651,7 @@ export class RemoteSources implements LiteratureSources {
         lastSuccess: search.lastSuccess,
       };
     } catch {
+      this.forget(target);
       return { source: 'pubmed', status: 'invalid_response', records: [], checked: search.checked };
     }
   }
@@ -519,19 +676,25 @@ export class RemoteSources implements LiteratureSources {
     return [];
   }
 
-  private crossrefDoi(doi: string, force: boolean) {
-    return this.lookup(
+  private async crossrefDoi(doi: string, force: boolean): Promise<Lookup> {
+    let deleted = false;
+    const found = await this.lookup(
       'crossref',
       url('api.crossref.org', '/works/' + encodeURIComponent(doi)),
-      (data) => crossref(fromJson<Data>(data).message),
+      (data) => {
+        const message = object(fromJson<Data>(data).message);
+        deleted = !!str(message.DOI) && standIn(message);
+        return crossref(message);
+      },
       force
     );
+    return deleted ? { ...found, deleted } : found;
   }
 
   async search(query: string, sources: Provider[], size: number, offset: number) {
     return Promise.all(
       sources.map(async (source) => {
-        if (source === 'pubmed') return this.pubmedSearch(query, size, offset);
+        if (source === 'pubmed') return this.pubmedSearch(query, size, offset, false, true);
         if (source === 'crossref')
           return this.lookup(
             source,
@@ -539,7 +702,7 @@ export class RemoteSources implements LiteratureSources {
             (data) => array(object(fromJson<Data>(data).message).items).flatMap(crossref)
           );
         if (source === 'openalex') {
-          const apiKey = envPath('MED_REF_OPENALEX_KEY');
+          const apiKey = setting('OPENALEX_KEY');
           return this.lookup(
             source,
             url('api.openalex.org', '/works', {

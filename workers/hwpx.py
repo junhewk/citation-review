@@ -85,7 +85,7 @@ def execute(payload):
             raise WorkerFault("invalid_hwp5_input")
         warnings = conversion_counts(report, "unconverted") + conversion_counts(report, "dropped")
         warnings.extend(conversion_counts(report, "damaged"))
-        warnings.insert(0, "hwp_conversion_visual_comparison_required")
+        warnings.insert(0, "hwp_conversion_layout_unchecked")
         target = Path(payload["target"])
         doc.save(target)
         doc = HwpxDocument.open(target)
