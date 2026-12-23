@@ -334,3 +334,26 @@ test('after an export that rechecked every paper, the review is reused', async (
     assert.equal((await app.run(text)).run, first.run);
   });
 });
+
+test('an export names the journals that it could not abbreviate', async () => {
+  await project(async (app) => {
+    await manage(app.engine, { action: 'lookups', value: 'off' });
+    const wanted: [string, string | undefined, string[] | undefined][] = [
+      ['PLOS Medicine', 'PLOS Medicine', ['PLOS Medicine']],
+      ['PLOS Medicine', undefined, ['PLOS Medicine']],
+      ['PLOS Medicine', 'PLoS Med', undefined],
+      ['Science', 'Science', undefined],
+    ];
+    for (const [index, [journal, short, expected]] of wanted.entries()) {
+      const value = '10.5555/journal.' + index;
+      const file = `journal-${index}.ris`;
+      await writeFile(
+        join(app.root, file),
+        `TY  - JOUR\nT1  - Study number ${index}\nA1  - Kim, J\nY1  - 2025\nJF  - ${journal}\n${short ? `JA  - ${short}\n` : ''}DO  - ${value}\nER  - \n`
+      );
+      const { summary } = await app.exportAt(await app.run(`Claim [DOI ${value}].\n`, { references: [file] }));
+      assert.equal(summary.numbering, 'renumbered');
+      assert.deepEqual(summary.journals_not_abbreviated, expected, journal + ' ' + short);
+    }
+  });
+});

@@ -21641,7 +21641,7 @@ function date4(params) {
 }
 
 // src/core/common.ts
-var VERSION = "0.3.1";
+var VERSION = "0.3.2";
 var id = () => randomUUID();
 var now = () => Date.now();
 var sha = (bytes2) => createHash("sha256").update(bytes2).digest("hex");
@@ -25340,6 +25340,9 @@ function risRecord(fields, no, warn) {
   if (joined("JA")) {
     if (joined("JF")) bib.journal = joined("JF");
     bib.journalAbbreviation = joined("JA");
+  } else if (joined("JF") && !joined("JO")) {
+    bib.journal = joined("JF");
+    delete bib.journalAbbreviation;
   }
   const abstract = [joined("AB"), joined("N2")].filter(Boolean).join(" ");
   if (abstract) bib.abstract = abstract;
@@ -27859,6 +27862,12 @@ function pageRange(value, rules) {
     return end.length < start2.length ? start2 + "-" + start2.slice(0, -end.length) + end : raw;
   });
 }
+function unabbreviated(bib, rules) {
+  const journal = bib.journal?.trim();
+  if (!rules.abbreviatedJournal || !journal || !/\s/u.test(journal)) return null;
+  const short = bib.journalAbbreviation?.trim();
+  return !short || short.toLowerCase() === journal.toLowerCase() ? journal : null;
+}
 function bibliographyEntry(bib, rules, number4) {
   const all = names(bib);
   const people = all.slice(0, rules.maxAuthors).map((item) => item.entry).join(", ") + (all.length > rules.maxAuthors || bib.authorListComplete === false ? ", et al." : "");
@@ -30363,6 +30372,13 @@ var Engine = class _Engine {
         artifacts.push({ extension, content: bytes(clean(exchange.text)) });
         warnings.push(...exchange.warnings.map(clean));
       }
+      const fullNames = [
+        ...new Set(
+          planned.versions.flatMap(
+            (version3) => this.catalog.records(version3.id).some((record3) => ["pubmed", "crossref"].includes(record3.source) && record3.bib.journalAbbreviation) ? [] : unabbreviated(version3.bib, rules) ?? []
+          )
+        )
+      ];
       const claims = rows.map((row) => this.claimRecord(row, result));
       const lab = rules.lab?.policy;
       const labUnmet = lab ? rows.flatMap(
@@ -30409,6 +30425,7 @@ var Engine = class _Engine {
           at_export_lookup: check3.version_id && rechecked[check3.version_id]?.lookup || []
         })),
         publication_not_rechecked: unchecked,
+        journals_not_abbreviated: fullNames,
         lab_rules_unmet: lab ? labUnmet : void 0,
         manuscript_validation: validation,
         layout_checked: false,
@@ -30454,6 +30471,7 @@ var Engine = class _Engine {
         ...unverified.length ? { unverified } : {},
         ...planned.uncited.length ? { uncited_entries: planned.uncited } : {},
         ...unchecked.length ? { publication_not_rechecked: unchecked } : {},
+        ...fullNames.length ? { journals_not_abbreviated: fullNames } : {},
         ...labUnmet.length ? { lab_rules_unmet: labUnmet } : {}
       };
       await sameFolder();
@@ -33796,8 +33814,16 @@ var Projects = class {
 };
 async function serviceControl(value, assets, inside2) {
   ensure(["status", "on", "off"].includes(value), "invalid_value", "Use value status, on or off.");
-  if (value === "status")
-    return { ...serviceStatus(), turned_off_by_user: optedOut() || void 0, answering: inside2 ? "service" : "local" };
+  if (value === "status") {
+    const state = serviceStatus();
+    return {
+      ...state,
+      turned_off_by_user: optedOut() || void 0,
+      answering: inside2 ? "service" : "local",
+      // "off" beside a working connection reads like a fault, which it is not.
+      ...!inside2 && state.service === "off" ? { needed_here: false, note: "Normal: this chat is connected without it. Claude never uses it; only ChatGPT chats that cannot connect directly do." } : {}
+    };
+  }
   if (value === "on") {
     if (inside2) {
       await keepService();

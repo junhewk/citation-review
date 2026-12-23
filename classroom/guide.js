@@ -177,7 +177,7 @@ function install(selected) {
     ? '아래 버튼을 누르세요. 브라우저에 확인 창이 표시되면 ChatGPT 열기를 선택하세요.'
     : '아래 버튼으로 설치 파일을 내려받으세요. 다운로드 목록에서 citation-review.mcpb를 두 번 클릭하세요.');
   const list = item(body, 'ol', null, 'tips');
-  item(list, 'li', '앱에서 Citation Review와 버전 0.3.1을 확인한 뒤 설치(Install)를 누르세요.');
+  item(list, 'li', '앱에서 Citation Review와 버전 0.3.2을 확인한 뒤 설치(Install)를 누르세요.');
   item(list, 'li', chat
     ? 'Citation Review가 활성화되어 있는지 확인한 뒤 이 화면으로 돌아오세요.'
     : '추가 입력란은 비워 두고 확장을 활성화한 뒤 이 화면으로 돌아오세요.');
@@ -206,7 +206,7 @@ function projectFolder() {
 
 function checkPrompt() {
   return 'citation-review 상태를 점검해 줘. 실습 폴더는 "' + projectFolder() + '"이야. '
-    + '버전이 0.3.1이면 “' + connectionConfirmation + '”와 버전만 알려 줘. 실패하면 실제 오류를 알려 줘. '
+    + '버전이 0.3.2이면 “' + connectionConfirmation + '”와 버전만 알려 줘. 실패하면 실제 오류를 알려 줘. '
     + '다른 도구는 쓰지 마.';
 }
 
@@ -226,7 +226,7 @@ function connect() {
     copyButton(body, projectFolder(), '폴더 경로 복사', '폴더 경로를 복사했습니다.', true);
     item(body, 'p', folderHint, 'hint');
   }
-  note('연결 확인 기준', '“' + connectionConfirmation + '”와 0.3.1이 함께 표시되는지 확인하세요.');
+  note('연결 확인 기준', '“' + connectionConfirmation + '”와 0.3.2이 함께 표시되는지 확인하세요.');
   button(item(body, 'div', null, 'actions'), '연결 확인 →', () => practice(0), true);
   const help = details(chat ? '대화가 열리지 않거나 오류가 표시되는 경우' : '폴더나 도구를 찾지 못한 경우');
   item(help, 'p', chat
@@ -279,5 +279,5 @@ byId('back').onclick = () => {
   else if (exercise > 0) practice(exercise - 1);
   else connect();
 };
-if (folder) byId('kitLabel').textContent = `${isMac ? 'macOS' : 'Windows'} 실습용 / Citation Review 0.3.1`;
+if (folder) byId('kitLabel').textContent = `${isMac ? 'macOS' : 'Windows'} 실습용 / Citation Review 0.3.2`;
 choose();

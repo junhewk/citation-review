@@ -59,6 +59,7 @@ import {
   standardStyle,
   surnameOf,
   type Rules,
+  unabbreviated,
 } from '../verification/style.js';
 
 const roleExtensions: Partial<Record<GrantRole, Set<string>>> = {
@@ -950,6 +951,18 @@ export class Engine {
         artifacts.push({ extension, content: bytes(clean(exchange.text)) });
         warnings.push(...exchange.warnings.map(clean));
       }
+      // Some titles, such as BMJ Open, are their own abbreviation: a provider's word is enough for that.
+      const fullNames = [
+        ...new Set(
+          planned.versions.flatMap((version) =>
+            this.catalog
+              .records(version.id)
+              .some((record) => ['pubmed', 'crossref'].includes(record.source) && record.bib.journalAbbreviation)
+              ? []
+              : (unabbreviated(version.bib, rules) ?? [])
+          )
+        ),
+      ];
       const claims = rows.map((row) => this.claimRecord(row, result));
       const lab = rules.lab?.policy;
       const labUnmet = lab
@@ -1002,6 +1015,7 @@ export class Engine {
           at_export_lookup: (check.version_id && rechecked[check.version_id]?.lookup) || [],
         })),
         publication_not_rechecked: unchecked,
+        journals_not_abbreviated: fullNames,
         lab_rules_unmet: lab ? labUnmet : undefined,
         manuscript_validation: validation,
         layout_checked: false,
@@ -1051,6 +1065,7 @@ export class Engine {
         ...(unverified.length ? { unverified } : {}),
         ...(planned.uncited.length ? { uncited_entries: planned.uncited } : {}),
         ...(unchecked.length ? { publication_not_rechecked: unchecked } : {}),
+        ...(fullNames.length ? { journals_not_abbreviated: fullNames } : {}),
         ...(labUnmet.length ? { lab_rules_unmet: labUnmet } : {}),
       };
       await sameFolder();

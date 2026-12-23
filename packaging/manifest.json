@@ -2,11 +2,12 @@
   "manifest_version": "0.4",
   "name": "citation-review",
   "display_name": "Citation Review",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "서지를 따로 관리하지 말고 원고에 바로 doi만 적어두시면 됩니다. 나머지 작업은 AI에게 맡기세요. 본문의 [DOI ...], [PMID ...] 표시를 프로젝트 폴더의 PDF와 대조합니다.",
   "author": {
     "name": "citation-review"
   },
+  "license": "PolyForm-Noncommercial-1.0.0",
   "keywords": [
     "references",
     "PDF",

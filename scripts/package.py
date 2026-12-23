@@ -161,6 +161,7 @@ def main():
                "server/pdfjs/legacy/build/pdf.worker.mjs", "server/pdfjs/legacy/build/pdf.mjs",
                "server/licenses/saxes.txt", "docs/install-ko.md", "practice/student.docx",
                "practice/library/D.pdf", "practice/expected.ris"]
+    runtime.append("LICENSE")
     main_files = runtime + [".codex-plugin/plugin.json", ".codex-plugin/mcp.json",
                            "assets/citation-review.svg", "skills/citation-review/SKILL.md"]
     with tempfile.TemporaryDirectory(dir=DIST) as temp:
@@ -169,7 +170,9 @@ def main():
         plugin = marketplace / "plugins/citation-review"
         extension = stage / "claude"
         copy_checked(ROOT / MARKET, marketplace / MARKET)
-        for name in (".codex-plugin/plugin.json", ".codex-plugin/mcp.json", "assets/citation-review.svg"):
+        shutil.copyfile(ROOT / "LICENSE", PLUGIN / "LICENSE")
+        copy_checked(ROOT / "LICENSE", marketplace / "LICENSE")
+        for name in ("LICENSE", ".codex-plugin/plugin.json", ".codex-plugin/mcp.json", "assets/citation-review.svg"):
             copy_checked(PLUGIN / name, plugin / name)
         copy_tree(ROOT / "skills/citation-review", plugin / "skills/citation-review")
         copy_tree(ROOT / "server", plugin / "server")
@@ -184,6 +187,7 @@ def main():
         copy_checked(ROOT / "packaging/requirements-hwpx.txt", marketplace / "requirements-hwpx.txt")
         copy_checked(ROOT / "packaging/requirements-hwpx.txt", plugin / "docs/requirements-hwpx.txt")
         copy_checked(ROOT / "packaging/manifest.json", extension / "manifest.json")
+        copy_checked(ROOT / "LICENSE", extension / "LICENSE")
         for subtree in ("server", "docs", "practice"):
             copy_tree(plugin / subtree, extension / subtree)
 

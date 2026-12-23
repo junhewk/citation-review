@@ -238,7 +238,7 @@ test('connect installs a private copy, updates it, rolls back failures and remov
     const plist = readFileSync(join(process.env.HOME!, 'Library/LaunchAgents', LABEL + '.plist'), 'utf8');
     assert(plist.includes('<string>serve</string>'));
     assert(plist.includes('<string>' + context.config.replace('&', '&amp;') + '</string>'));
-    assert(state().entry.startsWith(join(context.config, 'server', '0.3.1-')));
+    assert(state().entry.startsWith(join(context.config, 'server', '0.3.2-')));
     assert.equal(count('launchctl bootstrap'), 1);
 
     const again = await connectCodex(context.source);
@@ -436,7 +436,9 @@ test('the service is turned off and on from chat, also while the service answers
     let later = 0;
     setupHooks.disconnectLater = () => void later++;
     try {
-      assert.deepEqual(await ask(local, 'status'), { service: 'off', turned_off_by_user: undefined, answering: 'local' });
+      const { note, ...idle } = await ask(local, 'status');
+      assert.deepEqual(idle, { service: 'off', turned_off_by_user: undefined, answering: 'local', needed_here: false });
+      assert.match(String(note), /connected without it/u);
       assert.equal((await ask(local, 'on')).service, 'on');
       assert.equal((await ask(inside, 'status')).service, 'on');
       assert.equal((await ask(inside, 'on')).service, 'on');
@@ -445,7 +447,8 @@ test('the service is turned off and on from chat, also while the service answers
       assert.equal(later, 1);
       assert.equal((await ask(local, 'status')).service, 'on');
       assert.equal(await runDisconnect(0), 'removed');
-      assert.deepEqual(await ask(local, 'status'), { service: 'off', turned_off_by_user: true, answering: 'local' });
+      const { note: _, ...off } = await ask(local, 'status');
+      assert.deepEqual(off, { service: 'off', turned_off_by_user: true, answering: 'local', needed_here: false });
       // Asking in chat overrides the earlier "off".
       assert.equal((await ask(local, 'on')).service, 'on');
       assert.equal(optedOut(), false);

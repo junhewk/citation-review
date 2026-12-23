@@ -289,6 +289,10 @@ function risRecord(
   if (joined('JA')) {
     if (joined('JF')) bib.journal = joined('JF');
     bib.journalAbbreviation = joined('JA');
+  } else if (joined('JF') && !joined('JO')) {
+    // Alone, JF is what the format says it is: the full name.
+    bib.journal = joined('JF');
+    delete bib.journalAbbreviation;
   }
   const abstract = [joined('AB'), joined('N2')].filter(Boolean).join(' ');
   if (abstract) bib.abstract = abstract;

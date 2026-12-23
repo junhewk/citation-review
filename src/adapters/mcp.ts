@@ -386,8 +386,18 @@ class Projects {
 /** The ChatGPT background service, turned on or off from chat so nobody needs a terminal. */
 async function serviceControl(value: string, assets: URL, inside: boolean) {
   ensure(['status', 'on', 'off'].includes(value), 'invalid_value', 'Use value status, on or off.');
-  if (value === 'status')
-    return { ...serviceStatus(), turned_off_by_user: optedOut() || undefined, answering: inside ? 'service' : 'local' };
+  if (value === 'status') {
+    const state = serviceStatus();
+    return {
+      ...state,
+      turned_off_by_user: optedOut() || undefined,
+      answering: inside ? 'service' : 'local',
+      // "off" beside a working connection reads like a fault, which it is not.
+      ...(!inside && state.service === 'off'
+        ? { needed_here: false, note: 'Normal: this chat is connected without it. Claude never uses it; only ChatGPT chats that cannot connect directly do.' }
+        : {}),
+    };
+  }
   if (value === 'on') {
     if (inside) {
       await keepService();

@@ -20,8 +20,8 @@
 ## 준비물
 
 - ChatGPT Desktop에서는 공개 GitHub 저장소를 마켓플레이스로 추가합니다. 서버와 스킬이 포함되어 있어 별도 빌드가 필요 없습니다. Windows에서는 GitHub에서 파일을 가져올 때 쓸 [Git for Windows](https://git-scm.com/install/windows)를 준비하세요. [Windows 앱의 Git 기능 안내](https://learn.chatgpt.com/docs/app/windows#git-features-are-unavailable)를 참고하세요.
-- Claude Desktop에는 [릴리스](https://github.com/junhewk/citation-review/releases/latest)의 `citation-review-0.3.1.mcpb`를 사용합니다. 실행 서버는 두 배포물에서 같습니다. Claude에서는 확장의 서버 지침과 도구 응답이 검토 순서를 안내합니다.
-- `citation-review-0.3.1-practice.zip`은 교실이나 다른 PC로 옮길 수 있는 합성 자료입니다. 원본을 두고 빈 작업 폴더로 압축을 푸세요.
+- Claude Desktop에는 [릴리스](https://github.com/junhewk/citation-review/releases/latest)의 `citation-review-0.3.2.mcpb`를 사용합니다. 실행 서버는 두 배포물에서 같습니다. Claude에서는 확장의 서버 지침과 도구 응답이 검토 순서를 안내합니다.
+- `citation-review-0.3.2-practice.zip`은 교실이나 다른 PC로 옮길 수 있는 합성 자료입니다. 원본을 두고 빈 작업 폴더로 압축을 푸세요.
 - ChatGPT의 실행 경로에 [Node.js](https://nodejs.org/en/download)가 있어야 합니다. 22.23.4보다 낮으면 더 높은 버전을 스스로 찾아 씁니다. Git이나 Node.js를 새로 설치했다면 ChatGPT를 완전히 종료하고 다시 여세요. Claude 확장은 앱이 제공하는 Node를 사용합니다.
 - DOCX, Markdown과 PDF를 확인하는 데 별도 Python 환경은 필요하지 않습니다. 선택 구성은 아래에서 설정합니다.
 
@@ -31,7 +31,7 @@
 
 1. ChatGPT Desktop을 열고 **Plugins → Add → Add a marketplace**를 선택합니다.
 2. 저장소 주소에 `https://github.com/junhewk/citation-review`를 입력하고 등록합니다. 이미 med-ref나 citation-review 마켓플레이스가 있다면 등록된 출처와 버전을 먼저 확인하세요.
-3. **Citation Review** 마켓플레이스에서 **Citation Review**를 엽니다. 출처와 버전 **0.3.1**을 확인한 뒤 설치하고 사용하도록 켭니다. 이 설치본은 서명되지 않았습니다.
+3. **Citation Review** 마켓플레이스에서 **Citation Review**를 엽니다. 출처와 버전 **0.3.2**을 확인한 뒤 설치하고 사용하도록 켭니다. 이 설치본은 서명되지 않았습니다.
 4. [일반 채팅(Work)에서 사용하기](#일반-채팅work에서-사용하기)의 순서대로 연결합니다.
 
 GitHub에서 설치한 이전 버전이 계속 보이면 해당 마켓플레이스를 갱신한 뒤 Citation Review를 다시 설치하세요. 같은 이름의 로컬 폴더가 등록되어 있다면 GitHub 저장소를 갱신해도 그 폴더의 파일은 바뀌지 않습니다.
@@ -62,7 +62,7 @@ Work 채팅에 연결되지 않을 때 플러그인 자체가 작동하는지 �
 1. ChatGPT Desktop 왼쪽 위 **ChatGPT** 메뉴에서 **Codex**로 전환합니다. 입력창에 이미 `@citation-review`가 보여도 현재 모드를 확인하세요.
 2. 새 Codex 대화의 입력창에서 [**Work in → This computer**](https://learn.chatgpt.com/docs/environments/modes)를 선택합니다. 이미 **This computer**가 표시되면 그대로 둡니다.
 3. **Choose project**에서 작업 폴더에 연결된 프로젝트를 검색해 선택합니다. 목록에 없으면 [Codex에서 작업 폴더를 엽니다](https://help.openai.com/en/articles/20001275-agentic-tools-in-chatgpt). 입력창에 **This computer**와 원하는 프로젝트 이름이 함께 표시되는지 확인하세요.
-4. 아래 문장을 입력하세요. 버전이 `0.3.1`이면 연결된 상태입니다. 작업 폴더의 절대 경로를 함께 말하면 데이터베이스와 문서 변환기 상태까지 확인합니다.
+4. 아래 문장을 입력하세요. 버전이 `0.3.2`이면 연결된 상태입니다. 작업 폴더의 절대 경로를 함께 말하면 데이터베이스와 문서 변환기 상태까지 확인합니다.
 
 > citation-review 상태를 점검하고 버전을 알려 줘. 도구가 없으면 여기서 멈춰 줘.
 
@@ -85,7 +85,7 @@ codex exec "citation-review 상태를 점검하고 실제로 호출한 도구 �
 Python 경로를 직접 지정할 때만 개인용 사본이 필요합니다. Node.js는 [앱의 실행 경로](#앱에서-node를-찾지-못할-때)를 먼저 확인하세요.
 
 1. [GitHub 저장소](https://github.com/junhewk/citation-review)에서 **Code** 메뉴의 **Download ZIP**을 선택해 개인용 폴더에 압축을 풉니다.
-2. `packaging` 폴더의 `configure.py`와 `requirements-hwpx.txt`를 `.agents`와 `plugins`가 있는 최상위 폴더로 복사합니다. 배포용 `citation-review-0.3.1-marketplace.zip`이 있으면 그 파일을 푸는 것만으로 두 단계가 끝납니다.
+2. `packaging` 폴더의 `configure.py`와 `requirements-hwpx.txt`를 `.agents`와 `plugins`가 있는 최상위 폴더로 복사합니다. 배포용 `citation-review-0.3.2-marketplace.zip`이 있으면 그 파일을 푸는 것만으로 두 단계가 끝납니다.
 3. 최상위 폴더에서 아래의 `configure.py` 예시 중 필요한 설정을 실행합니다. **설정한 사본에는 개인 경로가 들어갑니다. GitHub에 올리거나 다른 사람에게 보내지 마세요.**
 4. 이 폴더를 로컬 마켓플레이스로 등록하고 Citation Review를 설치합니다. 같은 폴더에서 다음 명령을 실행해도 됩니다.
 

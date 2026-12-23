@@ -78,7 +78,7 @@ function relaunch(node) {
 
 // src/index.ts
 if (supported(process.versions.node)) {
-  const { main } = await import("./lib/main-DHYRJNS3.mjs");
+  const { main } = await import("./lib/main-KKTFLWKG.mjs");
   await main(new URL(".", import.meta.url));
 } else {
   const node = process.env.CITATION_REVIEW_RELAUNCHED ? null : findNode();

@@ -109,6 +109,14 @@ function pageRange(value: string, rules: Rules) {
   });
 }
 
+/** The journal of a record whose style asks for an abbreviation that the record does not have. */
+export function unabbreviated(bib: Bib, rules: Rules) {
+  const journal = bib.journal?.trim();
+  if (!rules.abbreviatedJournal || !journal || !/\s/u.test(journal)) return null;
+  const short = bib.journalAbbreviation?.trim();
+  return !short || short.toLowerCase() === journal.toLowerCase() ? journal : null;
+}
+
 export function bibliographyEntry(bib: Bib, rules: Rules, number?: number) {
   const all = names(bib);
   const people =

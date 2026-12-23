@@ -2,7 +2,7 @@
 
 제품 이름은 0.3.0부터 Citation Review(인용 검토)다. 아래 문단의 med-ref는 당시 이름이다.
 
-med-ref 0.1.2는 별도 저장소의 로컬 개발판이다. 플러그인의 스킬과 설치 안내를 갱신했으며 두 앱의 설치본에 기존 서버 0.1.1을 그대로 포함한다. 프로젝트 자체의 배포 라이선스는 아직 정하지 않았다. 이 저장소에서 설치본을 로컬로 빌드할 수 있다. [med-lit 0.5.4](https://github.com/junhewk/med-lit-mcp/tree/v0.5.4)의 구조와 [데스크톱 실행 기록](https://github.com/junhewk/med-lit-mcp/blob/main/docs/validation/typescript-port-20261203.md)을 참고했다. med-lit 소스와 실행 파일은 포함하지 않는다.
+med-ref 0.1.2는 별도 저장소의 로컬 개발판이다. 플러그인의 스킬과 설치 안내를 갱신했으며 두 앱의 설치본에 기존 서버 0.1.1을 그대로 포함한다. 프로젝트 자체에는 0.3.2부터 PolyForm Noncommercial License 1.0.0을 적용한다(`LICENSE`). 이 저장소에서 설치본을 로컬로 빌드할 수 있다. [med-lit 0.5.4](https://github.com/junhewk/med-lit-mcp/tree/v0.5.4)의 구조와 [데스크톱 실행 기록](https://github.com/junhewk/med-lit-mcp/blob/main/docs/validation/typescript-port-20261203.md)을 참고했다. med-lit 소스와 실행 파일은 포함하지 않는다.
 
 ## 설치본에 들어 있는 구성 요소
 
