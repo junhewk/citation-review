@@ -238,7 +238,7 @@ test('connect installs a private copy, updates it, rolls back failures and remov
     const plist = readFileSync(join(process.env.HOME!, 'Library/LaunchAgents', LABEL + '.plist'), 'utf8');
     assert(plist.includes('<string>serve</string>'));
     assert(plist.includes('<string>' + context.config.replace('&', '&amp;') + '</string>'));
-    assert(state().entry.startsWith(join(context.config, 'server', '0.3.0-')));
+    assert(state().entry.startsWith(join(context.config, 'server', '0.3.1-')));
     assert.equal(count('launchctl bootstrap'), 1);
 
     const again = await connectCodex(context.source);

@@ -1,6 +1,6 @@
 {
   "name": "citation-review",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "서지를 따로 관리하지 말고 원고에 바로 doi만 적어두시면 됩니다. 나머지 작업은 AI에게 맡기세요. 설치하면 ChatGPT Work 채팅에서 쓸 수 있도록 이 컴퓨터에 백그라운드 서비스를 자동으로 추가하고 Codex 설정 파일(config.toml)에 항목을 등록합니다. 로그인하거나 ChatGPT를 열 때 실행됩니다. 끄려면 채팅에서 “Citation Review 백그라운드 서비스를 꺼 줘”라고 요청하세요.",
   "author": {
     "name": "citation-review"

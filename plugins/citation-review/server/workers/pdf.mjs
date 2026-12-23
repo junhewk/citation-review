@@ -1,6 +1,7 @@
 import {
   pdfDoiMentions
-} from "../lib/chunk-2TCQSAA7.mjs";
+} from "../lib/chunk-KATXRI7F.mjs";
+import "../lib/chunk-NA3GDQWL.mjs";
 
 // workers/pdf.ts
 import { parentPort, workerData } from "node:worker_threads";

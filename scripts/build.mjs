@@ -36,6 +36,7 @@ try {
   const entryPoints = { index: 'src/index.ts', 'workers/pdf': 'workers/pdf.ts' };
   const tests = [];
   if (testing) {
+    entryPoints['runtime.test-entry'] = 'src/runtime.ts';
     for (const name of (await readdir(join(root, 'test'))).sort()) {
       if (!name.endsWith('.test.ts')) continue;
       const entry = name.slice(0, -3);

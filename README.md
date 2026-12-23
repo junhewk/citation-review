@@ -36,9 +36,9 @@ Windows에서는 GitHub에서 플러그인을 가져올 때 쓸 [Git for Windows
 
 1. **Plugins → Add → Add a marketplace**를 선택합니다.
 2. 저장소 주소에 `https://github.com/junhewk/citation-review`를 입력하고 등록합니다.
-3. 추가한 **Citation Review** 마켓플레이스에서 출처와 버전 **0.3.0**을 확인하고 **Citation Review**를 설치합니다.
+3. 추가한 **Citation Review** 마켓플레이스에서 출처와 버전 **0.3.1**을 확인하고 **Citation Review**를 설치합니다.
 4. 왼쪽 위 **ChatGPT** 메뉴에서 **Codex**로 전환합니다. 새 대화에서 [**Work in → This computer**](https://learn.chatgpt.com/docs/environments/modes)를 먼저 선택하고 **Choose project**에서 원고와 PDF가 들어 있는 실습 폴더를 엽니다.
-5. 아래 문장을 입력하세요. 도구 호출 결과의 버전이 `0.3.0`인지 확인합니다.
+5. 아래 문장을 입력하세요. 도구 호출 결과의 버전이 `0.3.1`인지 확인합니다.
 
 > citation-review 상태를 점검하고 버전을 알려 줘. 도구가 없으면 여기서 멈춰 줘.
 
@@ -54,7 +54,7 @@ GitHub에서 서버와 스킬을 함께 설치하므로 ZIP 다운로드나 별�
 
 ### Claude Desktop과 Cowork
 
-[설치본 빌드](#설치본-빌드) 절차로 만든 `dist/citation-review-0.3.0.mcpb`를 Claude Desktop의 확장 설정에서 설치합니다. 확장을 켜고 이 컴퓨터에 연결된 새 Cowork 작업에서 상태 점검을 요청합니다.
+[설치본 빌드](#설치본-빌드) 절차로 만든 `dist/citation-review-0.3.1.mcpb`를 Claude Desktop의 확장 설정에서 설치합니다. 확장을 켜고 이 컴퓨터에 연결된 새 Cowork 작업에서 상태 점검을 요청합니다.
 
 ### 첫 검토
 
@@ -118,20 +118,20 @@ python3 scripts/verify_packages.py
 
 | `dist/`에 생성되는 파일 | 사용 방법 |
 |---|---|
-| `citation-review-0.3.0.mcpb` | Claude Desktop의 확장 설정에서 로컬 파일을 선택합니다. |
-| `citation-review-0.3.0-marketplace.zip` | ChatGPT에서 개인 경로를 지정할 때 압축을 풀고 `configure.py`로 설정한 뒤 [로컬 마켓플레이스로 등록](docs/install-ko.md)합니다. |
-| `citation-review-0.3.0-practice.zip` | 별도 작업 폴더에 풀고 [실습 안내](docs/practice-ko.md)를 따릅니다. |
+| `citation-review-0.3.1.mcpb` | Claude Desktop의 확장 설정에서 로컬 파일을 선택합니다. |
+| `citation-review-0.3.1-marketplace.zip` | ChatGPT에서 개인 경로를 지정할 때 압축을 풀고 `configure.py`로 설정한 뒤 [로컬 마켓플레이스로 등록](docs/install-ko.md)합니다. |
+| `citation-review-0.3.1-practice.zip` | 별도 작업 폴더에 풀고 [실습 안내](docs/practice-ko.md)를 따릅니다. |
 
 `dist/`에는 플러그인 단독 사본과 `SHA256SUMS`도 있습니다. 설치본은 서명되지 않았습니다. 검증 명령은 임시 프로젝트에 두 패키지를 연결해 검토, 판정, 내보내기, 재시작과 HTTP 응답을 검사합니다.
 
 ### 실습 키트 빌드
 
-위에서 생성한 `dist/citation-review-0.3.0-marketplace.zip`과 `dist/citation-review-0.3.0.mcpb`를 사용합니다. PDF 텍스트 검사에 필요한 `pypdf`를 패키징에 쓸 Python 환경에 설치하세요. 빌드할 키트에 맞는 Node.js 22.24.0 공식 배포본을 내려받으세요.
+위에서 생성한 `dist/citation-review-0.3.1-marketplace.zip`과 `dist/citation-review-0.3.1.mcpb`를 사용합니다. PDF 텍스트 검사에 필요한 `pypdf`를 패키징에 쓸 Python 환경에 설치하세요. 빌드할 키트에 맞는 Node.js 22.24.0 공식 배포본을 내려받으세요.
 
 | 대상 | Node.js 공식 배포본 | `dist/`에 생성되는 파일 |
 |---|---|---|
-| Windows x64 | [node-v22.24.0-win-x64.zip](https://nodejs.org/download/release/v22.24.0/node-v22.24.0-win-x64.zip) | `citation-review-0.3.0-windows-x64.zip` |
-| macOS Apple Silicon(arm64) | [node-v22.24.0-darwin-arm64.tar.gz](https://nodejs.org/download/release/v22.24.0/node-v22.24.0-darwin-arm64.tar.gz) | `citation-review-0.3.0-macos-arm64.zip` |
+| Windows x64 | [node-v22.24.0-win-x64.zip](https://nodejs.org/download/release/v22.24.0/node-v22.24.0-win-x64.zip) | `citation-review-0.3.1-windows-x64.zip` |
+| macOS Apple Silicon(arm64) | [node-v22.24.0-darwin-arm64.tar.gz](https://nodejs.org/download/release/v22.24.0/node-v22.24.0-darwin-arm64.tar.gz) | `citation-review-0.3.1-macos-arm64.zip` |
 
 명령에 내려받은 파일 경로를 하나 이상 지정하세요.
 
