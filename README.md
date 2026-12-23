@@ -30,31 +30,31 @@ ChatGPT와 Claude의 대화 안에서 원고의 인용을 내 컴퓨터의 논�
 
 ### ChatGPT Desktop
 
-**ChatGPT Desktop에서 설치하고 실행합니다.** 아래에서 선택하는 Codex는 ChatGPT 앱 안의 작업 모드입니다. 별도 Codex CLI를 설치하거나 PowerShell에 명령을 입력할 필요가 없습니다.
+**ChatGPT Desktop의 일반 채팅(Work)에서 사용합니다.** 명령줄 도구를 설치하거나 터미널에 명령을 입력할 필요가 없습니다.
 
-Windows에서는 GitHub에서 플러그인을 가져올 때 쓸 [Git for Windows](https://git-scm.com/install/windows)와 Citation Review를 실행할 [Node.js](https://nodejs.org/en/download) 22.23.4 이상을 준비하세요. 이미 사용할 수 있는 프로그램은 다시 설치할 필요가 없습니다. 새로 설치했다면 ChatGPT를 완전히 종료하고 다시 여세요.
+Windows에서는 GitHub에서 플러그인을 가져올 때 쓸 [Git for Windows](https://git-scm.com/install/windows)와 Citation Review를 실행할 [Node.js](https://nodejs.org/en/download)를 준비하세요. 이미 사용할 수 있는 프로그램은 다시 설치할 필요가 없습니다. 새로 설치했다면 ChatGPT를 완전히 종료하고 다시 여세요.
 
 1. **Plugins → Add → Add a marketplace**를 선택합니다.
 2. 저장소 주소에 `https://github.com/junhewk/citation-review`를 입력하고 등록합니다.
 3. 추가한 **Citation Review** 마켓플레이스에서 출처와 버전 **0.3.1**을 확인하고 **Citation Review**를 설치합니다.
-4. 왼쪽 위 **ChatGPT** 메뉴에서 **Codex**로 전환합니다. 새 대화에서 [**Work in → This computer**](https://learn.chatgpt.com/docs/environments/modes)를 먼저 선택하고 **Choose project**에서 원고와 PDF가 들어 있는 실습 폴더를 엽니다.
-5. 아래 문장을 입력하세요. 도구 호출 결과의 버전이 `0.3.1`인지 확인합니다.
+4. 새 대화를 시작합니다. Citation Review가 준비되었다는 알림이 나오면 ChatGPT를 완전히 종료했다가 다시 엽니다.
+5. 새 Work 채팅에 아래 문장을 입력하세요. 버전이 `0.3.1`이면 연결된 상태입니다.
 
-> citation-review 상태를 점검하고 버전을 알려 줘. 도구가 없으면 여기서 멈춰 줘.
+> @citation-review 상태를 점검하고 버전을 알려 줘. 도구가 없으면 여기서 멈춰 줘.
 
-플러그인을 설치하면 같은 서버가 이 컴퓨터의 백그라운드 서비스로도 등록되어 일반 채팅(Work)에서 쓸 수 있습니다. 준비되었다는 알림이 나오면 ChatGPT를 다시 여세요. 끄거나 다시 켤 때는 대화에서 "citation-review 백그라운드 서비스를 꺼 줘"처럼 말하면 됩니다. [서비스가 설치하는 것](docs/install-ko.md#일반-채팅work에서-사용하기)
+검토를 요청할 때는 원고와 PDF가 들어 있는 폴더의 절대 경로를 함께 알려 주세요.
 
-**Work in the cloud isn't available for this project**가 표시되면 새 Codex 대화에서 실행 위치를 **This computer**로 바꾼 뒤 실습 폴더를 선택하세요. 폴더를 여는 것만으로 일반 채팅이 로컬 작업으로 전환되지는 않습니다.
+알림은 이 컴퓨터에 백그라운드 서비스를 설치했다는 뜻입니다. Work 채팅은 이 서비스를 통해 Citation Review에 연결됩니다. 끄거나 다시 켤 때는 대화에서 "citation-review 백그라운드 서비스를 꺼 줘"처럼 말하면 됩니다. [서비스가 설치하는 것](docs/install-ko.md#일반-채팅work에서-사용하기)
 
-도구가 보이지 않으면 [로컬 작업에서 연결을 확인](docs/install-ko.md#로컬-작업에서-연결-확인하기)하고 [플러그인과 Node.js를 점검](docs/install-ko.md#앱에서-node를-찾지-못할-때)하세요.
+알림이 나오지 않거나 도구가 보이지 않으면 [로컬 작업에서 연결을 확인](docs/install-ko.md#로컬-작업에서-연결-확인하기)하고 [플러그인과 Node.js를 점검](docs/install-ko.md#앱에서-node를-찾지-못할-때)하세요.
 
-GitHub에서 서버와 스킬을 함께 설치하므로 ZIP 다운로드나 별도 빌드가 필요 없습니다. macOS에서도 앱이 [Node.js](https://nodejs.org/en/download) 22.23.4 이상을 실행할 수 있어야 합니다.
+GitHub에서 서버와 스킬을 함께 설치하므로 ZIP 다운로드나 별도 빌드가 필요 없습니다. macOS에도 [Node.js](https://nodejs.org/en/download)가 있어야 합니다. 22.23.4보다 낮은 버전으로 시작하면 이 컴퓨터의 다른 Node.js나 ChatGPT에 들어 있는 Node.js를 스스로 찾아 씁니다.
 
 업데이트할 때는 [마켓플레이스를 갱신하고 다시 설치](docs/install-ko.md#github에서-설치)하세요. Python의 [개인 경로](docs/install-ko.md#개인-경로를-지정할-때)를 지정했다면 새 사본에 다시 적용하세요.
 
 ### Claude Desktop과 Cowork
 
-[설치본 빌드](#설치본-빌드) 절차로 만든 `dist/citation-review-0.3.1.mcpb`를 Claude Desktop의 확장 설정에서 설치합니다. 확장을 켜고 이 컴퓨터에 연결된 새 Cowork 작업에서 상태 점검을 요청합니다.
+[릴리스](https://github.com/junhewk/citation-review/releases/latest)에서 `citation-review-0.3.1.mcpb`를 내려받아 두 번 클릭하거나 Claude Desktop의 확장 설정에서 설치합니다. 확장을 켜고 이 컴퓨터에 연결된 새 Cowork 작업에서 상태 점검을 요청합니다.
 
 ### 첫 검토
 

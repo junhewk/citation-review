@@ -1,7 +1,7 @@
 {
   "name": "citation-review",
   "version": "0.3.1",
-  "description": "서지를 따로 관리하지 말고 원고에 바로 doi만 적어두시면 됩니다. 나머지 작업은 AI에게 맡기세요. 설치하면 ChatGPT Work 채팅에서 쓸 수 있도록 이 컴퓨터에 백그라운드 서비스를 자동으로 추가하고 Codex 설정 파일(config.toml)에 항목을 등록합니다. 로그인하거나 ChatGPT를 열 때 실행됩니다. 끄려면 채팅에서 “Citation Review 백그라운드 서비스를 꺼 줘”라고 요청하세요.",
+  "description": "서지를 따로 관리하지 말고 원고에 바로 doi만 적어두시면 됩니다. 나머지 작업은 AI에게 맡기세요. 설치하면 ChatGPT Work 채팅에서 쓸 수 있도록 이 컴퓨터에 백그라운드 서비스를 자동으로 추가하고 ChatGPT 설정 파일(config.toml)에 항목을 등록합니다. 로그인하거나 ChatGPT를 열 때 실행됩니다. 끄려면 채팅에서 “Citation Review 백그라운드 서비스를 꺼 줘”라고 요청하세요.",
   "author": {
     "name": "citation-review"
   },
@@ -16,7 +16,7 @@
   "interface": {
     "displayName": "Citation Review",
     "shortDescription": "원고에 DOI만 적으면 인용 대조와 참고문헌까지",
-    "longDescription": "서지를 따로 관리하지 말고 원고에 바로 doi만 적어두시면 됩니다. 나머지 작업은 AI에게 맡기세요. 본문의 [DOI ...], [PMID ...] 표시를 프로젝트 폴더의 PDF와 대조하고, 번호를 붙인 원고 사본과 RIS, BibTeX를 만듭니다. 원본 원고는 바꾸지 않습니다. Codex에서 This computer를 선택하고 프로젝트 폴더를 여세요. 설치하면 ChatGPT Work 채팅에서 쓸 수 있도록 이 컴퓨터에 백그라운드 서비스를 자동으로 추가하고 Codex 설정 파일(config.toml)에 항목을 등록합니다. 로그인하거나 ChatGPT를 열 때 실행됩니다. 끄려면 채팅에서 “Citation Review 백그라운드 서비스를 꺼 줘”라고 요청하세요.",
+    "longDescription": "서지를 따로 관리하지 말고 원고에 바로 doi만 적어두시면 됩니다. 나머지 작업은 AI에게 맡기세요. 본문의 [DOI ...], [PMID ...] 표시를 프로젝트 폴더의 PDF와 대조하고, 번호를 붙인 원고 사본과 RIS, BibTeX를 만듭니다. 원본 원고는 바꾸지 않습니다. 채팅에서 프로젝트 폴더의 경로를 알려 주세요. 설치하면 ChatGPT Work 채팅에서 쓸 수 있도록 이 컴퓨터에 백그라운드 서비스를 자동으로 추가하고 ChatGPT 설정 파일(config.toml)에 항목을 등록합니다. 로그인하거나 ChatGPT를 열 때 실행됩니다. 끄려면 채팅에서 “Citation Review 백그라운드 서비스를 꺼 줘”라고 요청하세요.",
     "developerName": "citation-review",
     "category": "Scientific Research",
     "capabilities": [

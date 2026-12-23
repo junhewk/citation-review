@@ -1,6 +1,8 @@
 # Citation Review(인용 검토) 설치와 프로젝트 사용법
 
-**ChatGPT Desktop에서는 [일반 채팅(Work)](#일반-채팅work에서-사용하기)이나 앱 안의 Codex 로컬 작업에서 사용합니다.** 별도 Codex CLI를 설치하거나 PowerShell 명령을 입력할 필요가 없습니다. 클라우드 작업은 내 컴퓨터의 [로컬 MCP 서버](https://developers.openai.com/plugins/deploy/desktop-only)에 연결할 수 없습니다. Codex에서는 폴더를 열거나 `@citation-review`를 불러온 뒤에도 실행 위치를 확인하세요.
+**ChatGPT Desktop의 [일반 채팅(Work)](#일반-채팅work에서-사용하기)과 Claude Desktop에서 사용합니다.** 명령줄 도구를 설치하거나 터미널에 명령을 입력할 필요가 없습니다. 클라우드 작업은 내 컴퓨터의 [로컬 MCP 서버](https://developers.openai.com/plugins/deploy/desktop-only)에 연결할 수 없습니다.
+
+이 문서에 나오는 Codex는 따로 준비할 제품이 아닙니다. ChatGPT Desktop은 플러그인과 로컬 연결을 앱에 들어 있는 Codex로 처리하므로 메뉴, 설정 폴더(`.codex`)와 명령에 그 이름이 쓰입니다.
 
 원고에 `[DOI …]`나 `[PMID …]`를 적고 PDF를 같은 폴더에 둔 뒤 대화에서 검토를 요청합니다. Citation Review가 그 폴더 안에 `.citation-review/`를 만들고 검토 이력을 저장합니다. 초기 설정 창이나 따로 여는 웹 화면은 없습니다. 다른 앱에서도 같은 폴더를 열면 그 폴더의 기록을 이어갈 수 있습니다.
 
@@ -18,7 +20,7 @@
 ## 준비물
 
 - ChatGPT Desktop에서는 공개 GitHub 저장소를 마켓플레이스로 추가합니다. 서버와 스킬이 포함되어 있어 별도 빌드가 필요 없습니다. Windows에서는 GitHub에서 파일을 가져올 때 쓸 [Git for Windows](https://git-scm.com/install/windows)를 준비하세요. [Windows 앱의 Git 기능 안내](https://learn.chatgpt.com/docs/app/windows#git-features-are-unavailable)를 참고하세요.
-- Claude Desktop에는 `citation-review-0.3.1.mcpb`를 사용합니다. 실행 서버는 두 배포물에서 같습니다. Claude에서는 확장의 서버 지침과 도구 응답이 검토 순서를 안내합니다.
+- Claude Desktop에는 [릴리스](https://github.com/junhewk/citation-review/releases/latest)의 `citation-review-0.3.1.mcpb`를 사용합니다. 실행 서버는 두 배포물에서 같습니다. Claude에서는 확장의 서버 지침과 도구 응답이 검토 순서를 안내합니다.
 - `citation-review-0.3.1-practice.zip`은 교실이나 다른 PC로 옮길 수 있는 합성 자료입니다. 원본을 두고 빈 작업 폴더로 압축을 푸세요.
 - ChatGPT의 실행 경로에 [Node.js](https://nodejs.org/en/download)가 있어야 합니다. 22.23.4보다 낮으면 더 높은 버전을 스스로 찾아 씁니다. Git이나 Node.js를 새로 설치했다면 ChatGPT를 완전히 종료하고 다시 여세요. Claude 확장은 앱이 제공하는 Node를 사용합니다.
 - DOCX, Markdown과 PDF를 확인하는 데 별도 Python 환경은 필요하지 않습니다. 선택 구성은 아래에서 설정합니다.
@@ -30,7 +32,7 @@
 1. ChatGPT Desktop을 열고 **Plugins → Add → Add a marketplace**를 선택합니다.
 2. 저장소 주소에 `https://github.com/junhewk/citation-review`를 입력하고 등록합니다. 이미 med-ref나 citation-review 마켓플레이스가 있다면 등록된 출처와 버전을 먼저 확인하세요.
 3. **Citation Review** 마켓플레이스에서 **Citation Review**를 엽니다. 출처와 버전 **0.3.1**을 확인한 뒤 설치하고 사용하도록 켭니다. 이 설치본은 서명되지 않았습니다.
-4. 아래 순서대로 [로컬 작업에서 연결을 확인](#로컬-작업에서-연결-확인하기)합니다.
+4. [일반 채팅(Work)에서 사용하기](#일반-채팅work에서-사용하기)의 순서대로 연결합니다.
 
 GitHub에서 설치한 이전 버전이 계속 보이면 해당 마켓플레이스를 갱신한 뒤 Citation Review를 다시 설치하세요. 같은 이름의 로컬 폴더가 등록되어 있다면 GitHub 저장소를 갱신해도 그 폴더의 파일은 바뀌지 않습니다.
 
@@ -54,6 +56,8 @@ codex plugin add citation-review@citation-review
 </details>
 
 ### 로컬 작업에서 연결 확인하기
+
+Work 채팅에 연결되지 않을 때 플러그인 자체가 작동하는지 확인하는 방법입니다. 평소에는 필요하지 않습니다.
 
 1. ChatGPT Desktop 왼쪽 위 **ChatGPT** 메뉴에서 **Codex**로 전환합니다. 입력창에 이미 `@citation-review`가 보여도 현재 모드를 확인하세요.
 2. 새 Codex 대화의 입력창에서 [**Work in → This computer**](https://learn.chatgpt.com/docs/environments/modes)를 선택합니다. 이미 **This computer**가 표시되면 그대로 둡니다.
@@ -115,7 +119,7 @@ Work 채팅은 플러그인에 든 서버를 직접 실행하지 못합니다. �
 서비스가 설치하는 것은 다음과 같습니다.
 
 - 127.0.0.1에서만 요청을 받고, 사용자만 읽을 수 있는 접속 토큰이 있는 요청만 처리합니다. 토큰과 서버 사본은 사용자 폴더의 `.config/citation-review/`에 둡니다.
-- Codex 설정 파일 `config.toml`(기본 위치는 사용자 폴더의 `.codex/`)에 `[mcp_servers.citation-review]` 항목 하나를 추가합니다. 다른 설정은 바꾸지 않습니다. 직접 만들었거나 고친 같은 이름의 항목이 있으면 건드리지 않고 멈춥니다.
+- ChatGPT Desktop이 읽는 설정 파일 `config.toml`(기본 위치는 사용자 폴더의 `.codex/`)에 `[mcp_servers.citation-review]` 항목 하나를 추가합니다. 다른 설정은 바꾸지 않습니다. 직접 만들었거나 고친 같은 이름의 항목이 있으면 건드리지 않고 멈춥니다.
 - 로그인 항목은 macOS LaunchAgent(`org.citation-review.mcp`), Windows 작업 스케줄러, Linux systemd 사용자 서비스입니다. Windows가 로그온 트리거를 거부하면 ChatGPT를 열 때 시작합니다.
 - 플러그인을 새 버전으로 갱신하면 다음에 ChatGPT를 열 때 서비스도 갱신합니다. 새 서버가 시작하지 못하면 이전 버전을 되살립니다.
 
