@@ -89,7 +89,7 @@ def build(node_archive):
                 copy_checked(CLASSROOM / "project" / name, project / name)
             (project / "out").mkdir()
             (project / "out/안내.txt").write_bytes(
-                "연구자가 검토를 마치고 내보내기를 승인하면 이곳에 사본을 저장할 수 있습니다.\r\n".encode("utf-8-sig")
+                "번호를 붙인 원고 사본, 참고문헌 파일, 검토 보고서가 이 폴더에 저장됩니다. 원본 원고는 바뀌지 않습니다.\r\n".encode("utf-8-sig")
             )
         executable = f"준비/plugins/citation-review/runtime/{Path(distribution['binary']).name}"
         required = ["시작.html", "준비/guide.js", "준비/citation-review.mcpb", f"준비/{MARKET.as_posix()}",
